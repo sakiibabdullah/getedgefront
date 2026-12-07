@@ -1,7 +1,8 @@
 """Tables owned by the Next.js app, not by SQLAlchemy models:
 
 - Better Auth's tables (v2 Phase 7, migration 0007), schema `auth`;
-- the Stripe billing mirror (v2 Phase 8, migration 0008), schema `billing`.
+- the Stripe billing mirror (v2 Phase 8, migration 0008), schema `billing`, and its renewal
+  notices (v3 Phase 17, migration 0019).
 
 Alembic creates them, but they have no models, so model/migration comparisons skip them. On
 Postgres they live in their own schemas; on SQLite (local only) in the main database.
@@ -17,7 +18,7 @@ AUTH_INDEXES = frozenset(
     {"session_userId_idx", "account_userId_idx", "verification_identifier_idx"}
 )
 BILLING_SCHEMA = "billing"
-BILLING_TABLES = frozenset({"customers", "subscriptions", "webhook_events"})
+BILLING_TABLES = frozenset({"customers", "subscriptions", "webhook_events", "renewal_notices"})
 BILLING_INDEXES = frozenset({"subscriptions_user_id_idx"})
 
 WEB_SCHEMAS = frozenset({AUTH_SCHEMA, BILLING_SCHEMA})

@@ -24,6 +24,7 @@ The order to work through the guides is in [README.md](README.md).
 | Stripe live: payment methods (cards, Apple Pay, Google Pay, Link only) | Claude (script) + you (run) | launch day | `stripe-setup.mjs --live` prints what it turned off |
 | Stripe: "Email me for approval" refund handling; support email checked daily | you | before A3 | [stripe-live.md](stripe-live.md) |
 | Stripe: emails about failing webhook endpoints are on | you | before launch | [monitoring.md](monitoring.md) § Stripe |
+| **Annual renewal notice (Florida Stat. 501.165(2)(b)): required before the annual plan goes live.** `CRON_SECRET` on web + worker (same value), `WEB_URL` on worker; worker log shows a daily `renewal notices` line with `failed: 0` | Claude (built, tested in CI) + you (variables) | before the annual plan is offered live | [stripe-live.md](stripe-live.md) step 6.9; first log line seen on ______ |
 | Two-factor sign-in on every account, recovery codes offline | you | before launch | [accounts-2fa.md](accounts-2fa.md) |
 | Production secrets long, random, not reused | you (check) | before launch | [secrets.md](secrets.md) |
 | CSP enforced (`CSP_MODE=enforce`) | you (Railway variable) | launch day, RUNBOOK step 4 | 0 violations found in report-only (Phase 11 report) |

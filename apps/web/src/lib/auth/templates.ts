@@ -14,6 +14,7 @@ export interface Email {
     | "existing_account"
     | "trial_ending"
     | "subscription_cancelled"
+    | "renewal_notice"
     | "alert";
   to: string;
   subject: string;
@@ -168,6 +169,23 @@ export const subscriptionCancelled = (to: string, until: string, accountUrl: str
       `Your Premium subscription is cancelled. You keep Premium until ${until}. You won't be charged again.`,
     ],
     { label: "Open your account", url: accountUrl },
+  );
+
+/** v3 Phase 17 (Florida Stat. 501.165(2)(b)): sent ~45 days before an annual plan renews.
+ * `renewsOn` is the renewal date ("Dec 3, 2027"); `amount` the price with its tax wording
+ * ("$200 plus applicable tax"), both from Stripe. */
+export const renewalNotice = (to: string, renewsOn: string, amount: string, accountUrl: string) =>
+  make(
+    "renewal_notice",
+    to,
+    `Your EdgeFront Premium annual plan renews on ${renewsOn}`,
+    "Your annual plan renews soon",
+    [
+      `Your EdgeFront Premium annual subscription renews automatically on ${renewsOn} unless you cancel before then. On that date your card will be charged ${amount} for another year.`,
+      `To cancel, open your account page and choose Manage billing (Account → Manage billing) before ${renewsOn}. You keep Premium until then and won't be charged again.`,
+      "To keep Premium, you don't need to do anything.",
+    ],
+    { label: "Manage billing", url: accountUrl },
   );
 
 /** Phase 11 B4: an operator alert (to ALERT_EMAIL, never to a customer). Plain facts only. */

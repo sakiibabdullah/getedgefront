@@ -79,10 +79,11 @@ test values somewhere private (or keep them in your `.env`), for the rollback in
 | `STRIPE_SECRET_KEY` | the live `sk_live_…` key |
 | `STRIPE_WEBHOOK_SECRET` | the live webhook's signing secret (step 4) |
 | `STRIPE_PRICE_ID` | printed by the script |
+| `STRIPE_PRICE_ID_ANNUAL` | printed by the script (v3 Phase 17) |
 | `STRIPE_PORTAL_CONFIGURATION_ID` | printed by the script |
 | `STRIPE_MODE` | `live` |
 
-Set all five in one go (Railway's **Raw Editor** or before clicking **Deploy**), so the service
+Set them all in one go (Railway's **Raw Editor** or before clicking **Deploy**), so the service
 restarts once. Watch **Deployments**: the new one must turn green. If its logs show
 `refusing to start`, a value doesn't match: the old deployment is still serving; fix the variable.
 
@@ -105,6 +106,12 @@ restarts once. Watch **Deployments**: the new one must turn green. If its logs s
    the cancellation). Note: EdgeFront mirrors subscriptions, not individual refunds; the refund
    itself shows in Stripe and on your card statement in 5–10 business days.
 8. Stripe → **Developers → Webhooks → the endpoint → Event deliveries**: every delivery 2xx.
+9. **Annual renewal notice (required before the annual plan goes live).** Check that
+   `CRON_SECRET` is set on web and worker (same value) and `WEB_URL` on worker
+   ([stripe-setup.md](../stripe-setup.md) step 9). Then the worker logs show a
+   `renewal notices` line every day after 14:00 UTC, with `failed: 0`. The email itself was
+   tested end to end in CI (fake Stripe, renewal 40 days out: one email with the date,
+   "$200 plus applicable tax", and Account → Manage billing; a second run sends nothing).
 
 ## 7. Rollback (checkout broken, or anything wrong)
 

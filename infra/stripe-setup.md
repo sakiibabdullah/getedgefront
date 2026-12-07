@@ -138,6 +138,14 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
 
    Never set `E2E_FAKE_STRIPE_URL` on Railway (the server refuses the fake
    on Railway).
+9. **Annual renewal notices (v3 Phase 17, Florida Stat. 501.165(2)(b)).** Before the annual plan
+   is offered, generate one random value ([launch/secrets.md](launch/secrets.md) § Generate a
+   new value) and set it as `CRON_SECRET` on **web** and on **worker**, and `WEB_URL=https://getedgefront.com` on
+   **worker**. Every day at 14:00 UTC the worker asks the web app to send each annual subscriber
+   one email about 45 days before the renewal: the renewal date, the price with its tax wording,
+   that it renews automatically unless cancelled, and how to cancel (Account → Manage billing).
+   Each renewal gets one email (recorded in `billing.renewal_notices`). A failed run, a failed
+   email or a notice sent with under 30 days left emails `ALERT_EMAIL`.
 
 **Changing the price later:** create a new price on the product in Stripe and set
 `STRIPE_PRICE_ID` (or `STRIPE_PRICE_ID_ANNUAL`) to it (existing subscribers keep their old price until you migrate them). The

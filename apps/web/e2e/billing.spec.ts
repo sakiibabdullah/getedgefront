@@ -100,6 +100,42 @@ test.describe("billing", () => {
     expect((await fake(request, email)).sessions[0]).toMatchObject({ trial_days: 7 });
   }); // prettier-ignore
 
+  test("annual renewal notice: one email ~45 days before the renewal (Florida)", async ({ page, request }, info) => {
+    const secret = process.env.CRON_SECRET;
+    test.skip(!secret, "needs CRON_SECRET (same value as the web server's)");
+    const email = uniqueEmail(info, "renewal");
+    await signUp(page, "Annual Renewal", email);
+    await verify(page, email);
+    await page.goto("/pricing");
+    await page.getByRole("group", { name: "Billing period" }).getByRole("button", { name: "Annual" }).click();
+    await page.getByRole("button", { name: "Start 7-day free trial" }).click();
+    await page.getByRole("button", { name: "Start trial" }).click();
+    await expectBillingState(page, "trialing");
+    const subId = (await fake(request, email)).subscriptions[0]!.id;
+    await request.post(`${FAKE_STRIPE}/__subscriptions/${subId}/renews_in?days=40`);
+    await expectBillingState(page, "active");
+    const endpoint = "/api/internal/renewal-notices";
+    expect((await request.post(endpoint)).status()).toBe(401);
+    expect((await request.post(endpoint, { headers: { authorization: "Bearer wrong" } })).status()).toBe(401);
+    const run = () => request.post(endpoint, { headers: { authorization: `Bearer ${secret}` } });
+    const first = await run();
+    expect(first.status()).toBe(200);
+    expect(await first.json()).toMatchObject({ failed: 0 });
+    const notices = () => mails(email, "renewal_notice");
+    await expect.poll(() => notices().length).toBe(1);
+    const end = (await fake(request, email)).subscriptions[0]! as unknown as { items: { data: { current_period_end: number }[] } };
+    const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(end.items.data[0]!.current_period_end * 1000));
+    const mail = notices()[0]!;
+    expect(mail.subject).toBe(`Your EdgeFront Premium annual plan renews on ${day}`);
+    expect(mail.text).toContain(`renews automatically on ${day} unless you cancel before then`);
+    expect(mail.text).toContain("charged $200 plus applicable tax for another year");
+    expect(mail.text).toContain("Account → Manage billing");
+    expect(mail.text).toContain("http://localhost:3000/account");
+    // the next day's run sends nothing new for the same renewal
+    expect((await run()).status()).toBe(200);
+    expect(notices()).toHaveLength(1);
+  }); // prettier-ignore
+
   test("cancel in the portal → canceled state, then resume", async ({ page }, info) => {
     const email = uniqueEmail(info, "cancel");
     await startTrial(page, email);

@@ -3,7 +3,7 @@
 //   node e2e/fake-stripe.mjs        (port FAKE_STRIPE_PORT, default 4466)
 // It implements the API calls EdgeFront makes, simple hosted Checkout and Customer Portal pages,
 // and sends webhooks signed exactly like Stripe's (t=…,v1=HMAC-SHA256) to FAKE_STRIPE_WEBHOOK_URL
-// with FAKE_STRIPE_WEBHOOK_SECRET. Test controls live under /__ (fail a payment, recover, end).
+// with FAKE_STRIPE_WEBHOOK_SECRET. Test controls live under /__ (fail a payment, recover, end, renews_in).
 import { createHmac, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 
@@ -297,7 +297,7 @@ createServer(async (req, res) => {
   }
   if (
     req.method === "POST" &&
-    (m = p.match(/^\/__subscriptions\/([^/]+)\/(fail_payment|recover|end)$/))
+    (m = p.match(/^\/__subscriptions\/([^/]+)\/(fail_payment|recover|end|renews_in)$/))
   ) {
     const sub = subs.get(m[1]);
     if (!sub) return json(404, { error: "no subscription" });
@@ -311,6 +311,12 @@ createServer(async (req, res) => {
       send("invoice.payment_failed", { ...invoices.get(sub.latest_invoice) }).then(() =>
         send("customer.subscription.updated", view(sub)),
       );
+    } else if (m[2] === "renews_in") {
+      // a paid-up subscription whose period ends in ?days= days (annual renewal notice tests)
+      Object.assign(sub, { status: "active", trial_end: sub.trial_end ? now() - 60 : null });
+      sub.items.data[0].current_period_end =
+        now() + Number(url.searchParams.get("days") ?? 40) * DAY;
+      send("customer.subscription.updated", view(sub));
     } else if (m[2] === "recover") {
       sub.status = "active";
       sub.items.data[0].current_period_end = now() + 30 * DAY;

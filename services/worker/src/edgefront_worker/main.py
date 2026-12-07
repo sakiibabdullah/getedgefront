@@ -31,6 +31,7 @@ from edgefront_worker.jobs import (
     venue_check_job,
 )
 from edgefront_worker.lock import hold_worker_lock
+from edgefront_worker.renewal import renewal_job_from_env
 
 log = logging.getLogger("edgefront.worker")
 
@@ -162,6 +163,16 @@ def build_scheduler() -> BlockingScheduler:
             id="watchdog",
             next_run_time=start + timedelta(minutes=10),  # let every source run once first
             misfire_grace_time=120,
+        )
+    renewal = renewal_job_from_env(mailer)  # None without WEB_URL / CRON_SECRET
+    if renewal is not None:
+        scheduler.add_job(
+            renewal,  # annual renewal notices (v3 Phase 17): the web app sends the emails
+            "cron",
+            hour=14,
+            minute=0,  # 14:00 UTC: US daytime
+            id="renewal_notices",
+            misfire_grace_time=12 * 3600,
         )
     for job_id, fn, seconds, jitter, delay in [
         ("cli", products.cli, settings.cli_poll_seconds, 60, 20),

@@ -246,7 +246,7 @@ def test_billing_schema_tables_constraints_and_cascade(db_url: str, engine: Engi
     removes the schema and leaves `auth` in place."""
     insp = inspect(engine)
     assert set(insp.get_table_names(schema="billing")) == {
-        "customers", "subscriptions", "webhook_events",
+        "customers", "subscriptions", "webhook_events", "renewal_notices",
     }  # fmt: skip
     cols = {c["name"]: c for c in insp.get_columns("subscriptions", schema="billing")}
     assert cols["current_period_end"]["type"].__class__.__name__ == "TIMESTAMP"
@@ -269,6 +269,10 @@ def test_billing_schema_tables_constraints_and_cascade(db_url: str, engine: Engi
             "INSERT INTO billing.webhook_events (stripe_event_id, type, received_at) "
             "VALUES ('evt_1', 'customer.subscription.created', now())"
         ))  # fmt: skip
+        c.execute(text(
+            "INSERT INTO billing.renewal_notices (stripe_subscription_id, period_end, user_id, "
+            "claimed_at) VALUES ('sub_1', '2027-12-01T00:00:00Z', 'u1', now())"
+        ))  # fmt: skip
         flag = c.execute(text("SELECT cancel_at_period_end FROM billing.subscriptions")).scalar()
         assert flag is False
     for dup in (
@@ -276,6 +280,9 @@ def test_billing_schema_tables_constraints_and_cascade(db_url: str, engine: Engi
         "VALUES ('evt_1', 'x', now())",
         "INSERT INTO billing.customers (user_id, stripe_customer_id, created_at) "
         "VALUES ('u2', 'cus_1', now())",
+        # one renewal notice per subscription and period (v3 Phase 17)
+        "INSERT INTO billing.renewal_notices (stripe_subscription_id, period_end, user_id, "
+        "claimed_at) VALUES ('sub_1', '2027-12-01T00:00:00Z', 'u1', now())",
     ):
         with pytest.raises(IntegrityError), engine.begin() as c:
             c.execute(text(dup))
@@ -283,6 +290,7 @@ def test_billing_schema_tables_constraints_and_cascade(db_url: str, engine: Engi
         c.execute(text("DELETE FROM auth.\"user\" WHERE id = 'u1'"))
         assert c.execute(text("SELECT count(*) FROM billing.customers")).scalar() == 0
         assert c.execute(text("SELECT count(*) FROM billing.subscriptions")).scalar() == 0
+        assert c.execute(text("SELECT count(*) FROM billing.renewal_notices")).scalar() == 0
         assert c.execute(text("SELECT count(*) FROM billing.webhook_events")).scalar() == 1
     downgrade("0007", database_url=db_url)
     with engine.connect() as c:

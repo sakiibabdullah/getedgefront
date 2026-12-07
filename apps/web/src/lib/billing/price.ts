@@ -25,13 +25,19 @@ const cache = new Map<string, { value: PremiumPrice | null; at: number }>();
  * Stripe updates the site with no code change. Null when unavailable: the UI then says so
  * instead of showing a made-up amount.
  */
-export async function stripePrice(id: string, nowMs = Date.now()): Promise<PremiumPrice | null> {
-  const hit = cache.get(id);
+export async function stripePrice(
+  id: string,
+  nowMs = Date.now(),
+  { activeOnly = true }: { activeOnly?: boolean } = {},
+): Promise<PremiumPrice | null> {
+  // `activeOnly: false` for a price someone already pays: an archived price still renews.
+  const cacheKey = activeOnly ? id : `${id}|any`;
+  const hit = cache.get(cacheKey);
   if (hit && nowMs - hit.at < TTL_MS) return hit.value;
   let value: PremiumPrice | null = null;
   try {
     const p = await getStripe().prices.retrieve(id);
-    if (p.active && p.unit_amount != null && p.recurring) {
+    if ((p.active || !activeOnly) && p.unit_amount != null && p.recurring) {
       value = {
         id: p.id,
         unitAmount: p.unit_amount,
@@ -47,7 +53,7 @@ export async function stripePrice(id: string, nowMs = Date.now()): Promise<Premi
     // keep a stale value rather than nothing, but retry soon
     if (hit?.value) return hit.value;
   }
-  cache.set(id, { value, at: nowMs });
+  cache.set(cacheKey, { value, at: nowMs });
   return value;
 }
 

@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import { sharedSqlite } from "@/lib/sqlite";
 
 /**
- * The billing tables (Alembic migration 0008). Postgres: schema `billing`, timestamptz, boolean.
+ * The billing tables (Alembic migrations 0008 and 0019). Postgres: schema `billing`, timestamptz, boolean.
  * SQLite (local only): main database, ISO text, 0/1. Writes always send ISO strings and real
  * booleans are converted here; reads go through `toDate` / `toBool`.
  */
@@ -33,6 +33,14 @@ export interface BillingTables {
     latest_invoice_status: string | null;
     updated_from_event_id: string | null;
     updated_at: string | Date;
+  };
+  /** v3 Phase 17 (migration 0019): one annual renewal notice per subscription and period. */
+  renewal_notices: {
+    stripe_subscription_id: string;
+    period_end: string | Date;
+    user_id: string;
+    claimed_at: string | Date;
+    sent_at: string | Date | null;
   };
   webhook_events: {
     stripe_event_id: string;
