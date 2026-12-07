@@ -24,6 +24,7 @@ _VIS = re.compile(r"^([MP])?(\d{1,2}|\d/\d{1,2})SM$")
 _SKY = re.compile(r"^(FEW|SCT|BKN|OVC|VV)(\d{3}|///)(CB|TCU)?$")
 _TEMP = re.compile(r"^(M?\d{2})/(M?\d{2})?$")
 _ALTIM = re.compile(r"^A(\d{4})$")
+_PRECIP1H = re.compile(r"^P(\d{4})$")
 _SLP = re.compile(r"^SLP(\d{3})$")
 _TGROUP = re.compile(r"^T([01])(\d{3})(?:([01])(\d{3}))?$")
 _MAX6 = re.compile(r"^1([01])(\d{3})$")
@@ -66,6 +67,10 @@ class Metar:
     min6h_c: Decimal | None = None
     max24h_c: Decimal | None = None
     min24h_c: Decimal | None = None
+    # v3 Phase 15: hourly precipitation since the last routine report (RMK Pxxxx, hundredths of
+    # an inch). P0000 = a trace (stored as 0 with the flag); P//// = indeterminate (None).
+    precip_1h_in: Decimal | None = None
+    precip_1h_trace: bool = False
     unparsed: list[str] = field(default_factory=list)  # main-body tokens not decoded (wx, RVR…)
 
 
@@ -170,6 +175,10 @@ def parse_metar(raw: str) -> Metar:
             out.max6h_c = _tenths(x.group(1), x.group(2))
         elif (x := _MIN6.match(tok)) is not None:
             out.min6h_c = _tenths(x.group(1), x.group(2))
+        elif (pr := _PRECIP1H.match(tok)) is not None:
+            hundredths = int(pr.group(1))
+            out.precip_1h_in = Decimal(hundredths) / 100
+            out.precip_1h_trace = hundredths == 0
         elif (x := _EXT24.match(tok)) is not None:
             out.max24h_c = _tenths(x.group(1), x.group(2))
             out.min24h_c = _tenths(x.group(3), x.group(4))

@@ -38,6 +38,8 @@ const PREMIUM_ROUTES = [
   "/api/premium/stations/KDFW/forecast/accuracy",
   "/api/premium/stations/KDFW/forecast/rise",
   "/api/premium/stations/KDFW/forecast/evolution",
+  // v3 Phase 15 (data only)
+  "/api/premium/stations/KDFW/precip",
 ];
 
 /** Strings that only appear in 5-minute data (never in the free METAR rendering). */

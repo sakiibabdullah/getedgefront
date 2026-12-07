@@ -150,6 +150,8 @@ def _row(item: dict[str, Any], fetched_at: datetime) -> MetarReport:
         min6h_c=m.min6h_c,
         max24h_c=m.max24h_c,
         min24h_c=m.min24h_c,
+        precip_1h_in=m.precip_1h_in,
+        precip_1h_trace=m.precip_1h_trace,
         source=SOURCE_LABEL,
         fetched_at=fetched_at,
     )

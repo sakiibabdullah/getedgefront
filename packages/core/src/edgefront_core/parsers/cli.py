@@ -33,6 +33,9 @@ _TEMP = re.compile(
     r"(?:\s+(?P<last>-?\d+|MM))?\s*$"
 )
 _PRECIP = re.compile(r"^\s+(YESTERDAY|TODAY)\s+(?P<val>\d+\.\d+R?|T|MM)(?:\s|$)")
+# v3 Phase 15: month to date (precipitation and snowfall tables), and the daily snowfall row
+_MTD = re.compile(r"^\s+MONTH TO DATE\s+(?P<val>\d+\.\d+R?|T|MM)(?:\s|$)")
+_SNOW = re.compile(r"^\s+(YESTERDAY|TODAY)\s+(?P<val>\d+\.\d+R?|T|MM)(?:\s|$)")
 
 
 @dataclass
@@ -59,7 +62,24 @@ class Cli:
     min: TempItem = field(default_factory=TempItem)
     precip_in: Decimal | None = None
     precip_trace: bool = False
+    # v3 Phase 15 (MM = missing stays None; T = trace: 0 with the flag)
+    precip_mtd_in: Decimal | None = None
+    precip_mtd_trace: bool = False
+    snow_in: Decimal | None = None
+    snow_trace: bool = False
+    snow_mtd_in: Decimal | None = None
+    snow_mtd_trace: bool = False
     errors: list[str] = field(default_factory=list)
+
+
+def _amount(raw: str) -> tuple[Decimal | None, bool]:
+    """'0.25' / '0.25R' / 'T' / 'MM' -> (inches, trace). MM (missing) is (None, False)."""
+    v = raw.rstrip("R")
+    if v == "T":
+        return Decimal(0), True
+    if v == "MM":
+        return None, False
+    return Decimal(v), False
 
 
 def to_24h(text: str) -> str | None:
@@ -121,6 +141,9 @@ def parse_cli(text: str) -> Cli:
         if stripped.startswith("PRECIPITATION (IN)"):
             section, label = "precip", None
             continue
+        if stripped.startswith("SNOWFALL (IN)"):
+            section = "snow"
+            continue
         if stripped.endswith(")") and stripped.isupper() and "(" in stripped and section:
             section = None  # next table (SNOWFALL (IN), DEGREE DAYS …)
         if section == "temp":
@@ -142,6 +165,15 @@ def parse_cli(text: str) -> Cli:
                     out.errors.append(f"{tm.group('kind').lower()}: normal column not identified")
             elif stripped.startswith(("MAXIMUM", "MINIMUM")) and section == "temp":
                 out.errors.append(f"unrecognised temperature line: {stripped[:60]!r}")
+        elif section in ("precip", "precip-done") and (mm := _MTD.match(line)) is not None:
+            if out.precip_mtd_in is None and not out.precip_mtd_trace:
+                out.precip_mtd_in, out.precip_mtd_trace = _amount(mm.group("val"))
+        elif section == "snow" and (sm := _MTD.match(line)) is not None:
+            if out.snow_mtd_in is None and not out.snow_mtd_trace:
+                out.snow_mtd_in, out.snow_mtd_trace = _amount(sm.group("val"))
+        elif section == "snow" and (sd := _SNOW.match(line)) is not None:
+            if out.snow_in is None and not out.snow_trace:
+                out.snow_in, out.snow_trace = _amount(sd.group("val"))
         elif (
             section == "precip"
             and out.precip_in is None

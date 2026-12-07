@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from edgefront_api import climate_api, forecast_api, nearby_api, services
+from edgefront_api import climate_api, forecast_api, nearby_api, precip_api, services
 from edgefront_api import schemas as s
 from edgefront_core.climate import climate_date, climate_day_bounds, effective_reports
 from edgefront_core.hf_store import SOURCE as HF_SOURCE
@@ -333,6 +333,12 @@ def station_forecast_evolution(
 ) -> s.EvolutionResponse:
     """How the NWS forecast high/low for today and tomorrow changed (v3 Phase 14)."""
     return forecast_api.evolution(session, st, now)
+
+
+@premium_router.get("/stations/{station_id}/precip", response_model=s.PrecipResponse)
+def station_precip(session: SessionDep, st: StationDep, now: NowDep) -> s.PrecipResponse:
+    """Rain and snow today and month to date (v3 Phase 15)."""
+    return precip_api.precip(session, st, now)
 
 
 @premium_router.get("/map/nearby", response_model=s.MapNearbyResponse)
