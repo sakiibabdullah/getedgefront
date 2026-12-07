@@ -166,7 +166,7 @@ v2 adds `INTERNAL_API_TOKEN` on **api** as well (same value as web). Phase 10's 
 use it on every request: if web and api disagree, Premium data fails with 502 (logged as
 "internal API refused the token"). Optional on **web**: `NEXT_PUBLIC_MAP_STYLE_URL` (map style;
 default OpenFreeMap Positron; built in, so a change needs a redeploy).
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_ANNUAL`, `STRIPE_PORTAL_CONFIGURATION_ID`, `STRIPE_MANAGED_PAYMENTS`, `BILLING_TEST_ALLOWLIST` (web, v2 billing, **test mode**) | see [stripe-setup.md](stripe-setup.md) step 8 | 🔒 (key and webhook secret) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_ANNUAL`, `STRIPE_PRICE_ID_PRO`, `STRIPE_PORTAL_CONFIGURATION_ID`, `STRIPE_MANAGED_PAYMENTS`, `BILLING_TEST_ALLOWLIST` (web, v2 billing, **test mode**) | see [stripe-setup.md](stripe-setup.md) step 8 | 🔒 (key and webhook secret) |
 | `CRON_SECRET` (web, v3 Phase 17) | the same value as on **worker**: the worker's daily call to `/api/internal/renewal-notices` must send it. Unset or different: the call gets 401, no annual renewal notices go out, and the worker emails `ALERT_EMAIL` | 🔒 |
 
 **backup**

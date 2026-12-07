@@ -1,4 +1,4 @@
-# v3 Phase 17: plans and API (plan)
+# v3 Phase 17: plans and API
 
 Scope from `docs/CONTEXT_v3.md` §4 row 17: annual plan ($200/yr); a "Pro + API" plan (~$49/mo):
 read-only REST API with keys, rate limits, docs; CSV export. Done when: Stripe plans live; API keys
@@ -22,58 +22,77 @@ nearest).
 - **Tests:** a unit test for the annual terms, and an e2e test for the switch, the terms, the
   annual price in checkout, and the account line.
 
-## 2. Questions for you
+## 2. Annual renewal notice (branch `v3-phase-17-renewal-notice`)
 
-- **Q1. Monthly ↔ annual switching.** Today the Customer Portal allows no plan changes (your
-  earlier decision). Should subscribers be able to switch between monthly and annual in the
-  portal? Stripe would prorate: switching to annual charges the difference now. Or keep switching
-  off, so a switch means cancel and subscribe again?
-- **Q2. Legal pages.** Terms and the Refund & Cancellation Policy mention monthly billing. They
-  need annual wording (refunds on annual plans, renewal notice). That's your text; I won't write
-  it. Also: the API needs API terms (allowed use, no resale or redistribution, limits).
-- **Q3. Design.** Pricing with three plans, an account "API keys" section, the API docs page and
-  CSV buttons: will your designer provide them, or should I build from this plan in the existing
-  style?
-- **Q4. Pro + API: price and contents.** $49/month (monthly only, or also annual?). Does it
-  include everything in Premium? Free trial or not? My proposal: $49/month, includes Premium, no
-  trial (API access is easy to bulk-copy in 7 days).
-- **Q5. What the API serves.** My proposal: read-only JSON at `/api/pro/v1/…`:
-  - stations;
-  - latest METAR and high/low so far;
-  - METAR history (up to 7 days);
-  - 5-minute readings (up to 7 days);
-  - CLI and DSM reports;
-  - NWS forecast;
-  - model guidance;
-  - NBM ranges;
-  - climate (daily history, normals, records);
-  - rain and snow.
+Florida Stat. 501.165(2)(b): one email about 45 days before each annual renewal. It states the
+date, the price with its tax wording, that the plan renews automatically unless cancelled, and how
+to cancel (Account → Manage billing). The worker triggers it daily at 14:00 UTC through
+`POST /api/internal/renewal-notices` (`CRON_SECRET`). `billing.renewal_notices` makes sure each
+renewal is sent once. The live checklist row is in `infra/launch/CHECKLIST.md`.
 
-  Same values, sources and time stamps as the site. No venue mapping or market data.
+## 3. Owner's answers (2026-12-07)
 
-  IFS and AIFS are CC BY 4.0, so the API carries the ECMWF attribution. OK, or a smaller first set?
-- **Q6. Keys and limits.** My proposal:
-  - up to 3 keys per account;
-  - shown once at creation, stored hashed;
-  - revocable at any time;
-  - 60 requests a minute and 50,000 a month per account;
-  - over the limit: 429 with `Retry-After`, never a surprise charge.
+1. Plan switching on in the portal. Monthly → annual: at once, prorated credit. Annual → monthly:
+   at the renewal, no refund. Pro + API ↔ Premium the same way.
+2. Legal wording (annual, API terms): written by the owner's designer, not by us.
+3. Designs (pricing with 3 plans, API keys, API docs, CSV) come from the designer. Back end first.
+4. Pro + API: $49/month, no trial, monthly only.
+5. API: the full list above, read-only JSON, sources (incl. ECMWF CC BY 4.0) in the docs and in
+   every response. No venue or market data.
+6. 3 keys (shown once, hashed, revocable), 60/min, 50,000/month, 429, never extra charges.
+7. Counted per key per day, shown on the Account page. No Stripe metered billing.
+8. CSV for Premium and Pro + API (not Free), at most 50 downloads a day per account.
+9. `getedgefront.com/api/pro/v1` for now.
 
-  Numbers OK?
-- **Q7. "Usage metered".** My proposal: we count requests per key per day. Users see their usage
-  on the account page and you see it in the logs. No usage-based billing in Stripe. Or do you want
-  Stripe metered billing (pay per request above a quota)?
-- **Q8. CSV export: who and what.** My proposal: Premium and Pro + API get CSV downloads on the
-  station page:
-  - METAR reports (up to 7 days);
-  - 5-minute readings (up to 7 days);
-  - daily summaries (CLI/DSM, 90 days);
-  - climate daily history (any range up to the record).
+## 4. Built: Pro + API back end (branch `v3-phase-17-pro-api`)
 
-  Each file carries a header line with sources and the generation time. Free gets none. OK?
-- **Q9. Where the API lives.** `getedgefront.com/api/pro/v1` (through the web app, like the
-  Premium routes) or a separate `api.getedgefront.com` (the FastAPI service directly)? The first is
-  simpler; the second keeps API load off the website.
+- **Stripe:** `stripe-setup.mjs` creates the product "EdgeFront Pro + API" with a price of
+  $49/month (`edgefront_pro_api_monthly_usd`). It prints `STRIPE_PRICE_ID_PRO` and turns plan
+  switching on in the portal.
+- **Checkout:** accepts `plan: "pro"`, with no trial. Subscribers switch plans in the portal;
+  checkout still refuses them (409).
+- **Plan detection:** `billing.subscriptions.product_id` (migration 0020) is mirrored from
+  Stripe. An account is Pro + API when its active subscription is on the Pro product. An old or
+  archived Pro price still counts. The session summary has `plan: free | premium | pro`.
+- **Keys, limits, usage:** schema `pro` (migration 0020) holds `api_keys` (SHA-256 hashes only),
+  `api_usage` (per key per UTC day) and `csv_downloads`. See `docs/api-pro-v1.md`.
+- **API:** `/api/pro/v1/…`, 13 endpoints. Two new internal FastAPI routes serve 7 days of METARs
+  and 5-minute readings, and one serves 90 days of CLI/DSM.
+- **CSV:** `/api/export/stations/:id/{metars|five-minute|daily-summaries|climate}`.
+- **Account data:** `GET/POST /api/account/api-keys`, `DELETE /api/account/api-keys/:id`. This is
+  JSON for the Account page; the UI waits for the design.
+- **Tests:** unit tests (keys, limits, routing, venue removal, source credits, CSV escaping, plan
+  detection) and Python tests for the new internal routes. The e2e test covers buying Pro, keys
+  shown once, API calls, the 3-key limit, revocation, a key stopping when the plan ends, CSV for
+  Pro, and 403 for Free.
 
-Once Q3–Q9 are answered, part 2 (Pro + API plan, keys, limits, metering, docs, CSV) follows on its
-own branch.
+### Plan switching: what Stripe's portal can and can't do
+
+The portal delays a change to the renewal only on two conditions:
+
+- `shortening_interval` (annual → monthly);
+- `decreasing_item_amount`.
+
+`decreasing_item_amount` also counts monthly → annual as a decrease, because $200/yr costs less
+than 12 × $20. Turning it on would delay monthly → annual, against your rule. So only
+`shortening_interval` is set, with `proration_behavior: always_invoice`. Result:
+
+| Switch | Your rule | Portal |
+|---|---|---|
+| Premium monthly → annual | at once, prorated | at once, prorated ✓ |
+| Premium annual → monthly | at renewal, no refund | at renewal ✓ |
+| Premium monthly → Pro | at once, prorated | at once, prorated ✓ |
+| Pro → Premium monthly | at renewal | **at once**; the unused Pro time becomes a credit on the customer's Stripe balance (used on later invoices, never paid back to the card) |
+| Premium annual → Pro | at once | **at renewal** (a shorter interval) |
+| Pro → Premium annual | at renewal | at once, prorated |
+
+All six would match if we ran switching ourselves: a "Change plan" button on our Pricing or
+Account page, with the server choosing "now" or "at renewal" per your rules. That needs the
+designer's pricing design and is not built.
+
+## 5. Still open
+
+- UI: the 3-plan pricing page, the Account → API keys section with usage, the API docs page and
+  the CSV buttons, from the designer's designs.
+- Legal text: annual wording and API terms, from the designer.
+- Live: run `stripe-setup.mjs` with the test key, then set `STRIPE_PRICE_ID_PRO` (web).

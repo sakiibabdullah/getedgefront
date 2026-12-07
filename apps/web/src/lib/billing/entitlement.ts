@@ -18,6 +18,8 @@ export interface SubscriptionSnapshot {
   id: string;
   status: string;
   priceId: string | null;
+  /** The price's Stripe product (v3 Phase 17 part 2); absent on rows mirrored before it. */
+  productId?: string | null;
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   cancelAt: Date | null;
@@ -114,6 +116,25 @@ export function trialEligible(
 }
 
 export const TRIAL_DAYS = 7;
+
+/** Which plan the user is on (v3 Phase 17 part 2). Pro + API includes everything in Premium. */
+export type PlanName = "free" | "premium" | "pro";
+
+/**
+ * Pro + API if the subscription granting Premium is on the Pro product (any of its prices, so an
+ * archived Pro price still counts) or on the configured Pro price; Premium otherwise.
+ */
+export function planOf(
+  e: Entitlement,
+  pro: { priceId: string | null; productId: string | null },
+): PlanName {
+  if (e.tier !== "premium" || !e.subscription) return "free";
+  const s = e.subscription;
+  const isPro =
+    (pro.priceId !== null && s.priceId === pro.priceId) ||
+    (pro.productId !== null && (s.productId ?? null) === pro.productId);
+  return isPro ? "pro" : "premium";
+}
 
 /**
  * Our own reminder email goes out when Stripe sends customer.subscription.trial_will_end, which

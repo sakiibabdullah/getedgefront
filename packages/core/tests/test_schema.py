@@ -7,7 +7,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import Engine, inspect
 
-from edgefront_core.auth_schema import AUTH_TABLES, BILLING_TABLES, include_object
+from edgefront_core.auth_schema import AUTH_TABLES, BILLING_TABLES, PRO_TABLES, include_object
 from edgefront_core.migrate import alembic_config, upgrade
 from edgefront_core.models import Base
 
@@ -40,8 +40,9 @@ def test_all_tables_exist(engine: Engine) -> None:
         assert tables == EXPECTED_TABLES
         assert set(insp.get_table_names(schema="auth")) == AUTH_TABLES  # Better Auth, own schema
         assert set(insp.get_table_names(schema="billing")) == BILLING_TABLES  # Stripe mirror
+        assert set(insp.get_table_names(schema="pro")) == PRO_TABLES  # v3 Phase 17 part 2
     else:  # SQLite has no schemas: the web app's tables sit next to ours
-        assert tables == EXPECTED_TABLES | AUTH_TABLES | BILLING_TABLES
+        assert tables == EXPECTED_TABLES | AUTH_TABLES | BILLING_TABLES | PRO_TABLES
 
 
 def test_migrations_match_models(engine: Engine) -> None:

@@ -12,10 +12,13 @@ export interface PremiumPrice {
   interval: string; // "month" | "year"
   /** Stripe tax_behavior: "exclusive" = tax added on top (our setting), "inclusive", "unspecified" */
   taxBehavior: string | null;
+  /** The Stripe product it belongs to (Premium or Pro + API). */
+  product: string | null;
 }
 
-/** The plans a visitor can choose (v3 Phase 17: monthly, and annual when configured). */
-export type Plan = "monthly" | "annual";
+/** The plans a visitor can choose (v3 Phase 17: Premium monthly / annual, Pro + API monthly). */
+export type Plan = "monthly" | "annual" | "pro";
+export const PLANS: readonly Plan[] = ["monthly", "annual", "pro"];
 
 const TTL_MS = 10 * 60 * 1000;
 const cache = new Map<string, { value: PremiumPrice | null; at: number }>();
@@ -44,6 +47,7 @@ export async function stripePrice(
         currency: p.currency,
         interval: p.recurring.interval,
         taxBehavior: p.tax_behavior ?? null,
+        product: typeof p.product === "string" ? p.product : (p.product?.id ?? null),
       };
     }
   } catch (err) {
@@ -88,5 +92,23 @@ export async function premiumPrices(
 export function priceIdFor(plan: Plan): string | null {
   const c = config();
   if (!c) return null;
-  return plan === "annual" ? c.annualPriceId : c.priceId;
+  return plan === "annual" ? c.annualPriceId : plan === "pro" ? c.proPriceId : c.priceId;
+}
+
+/** How to recognise a Pro + API subscription: its price, or any price of the same product. */
+export async function proIdentity(
+  nowMs = Date.now(),
+): Promise<{ priceId: string | null; productId: string | null }> {
+  const c = config();
+  if (!c?.proPriceId) return { priceId: null, productId: null };
+  return {
+    priceId: c.proPriceId,
+    productId: (await stripePrice(c.proPriceId, nowMs))?.product ?? null,
+  };
+}
+
+/** The Pro + API price (STRIPE_PRICE_ID_PRO), or null when Pro isn't offered here. */
+export async function proPrice(nowMs = Date.now()): Promise<PremiumPrice | null> {
+  const c = config();
+  return c?.proPriceId ? stripePrice(c.proPriceId, nowMs) : null;
 }

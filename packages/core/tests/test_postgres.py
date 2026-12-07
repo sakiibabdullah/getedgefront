@@ -297,6 +297,7 @@ def test_billing_schema_tables_constraints_and_cascade(db_url: str, engine: Engi
         q = text("SELECT schema_name FROM information_schema.schemata")
         schemas = set(c.execute(q).scalars())
     assert "billing" not in schemas
+    assert "pro" not in schemas  # v3 Phase 17 part 2 (0020)
     assert "auth" in schemas
     upgrade("head", database_url=db_url)
 

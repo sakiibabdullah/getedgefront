@@ -481,7 +481,7 @@ class CoversOut(BaseModel):
 class DailySummaryRow(BaseModel):
     product: Literal["CLI", "DSM"]
     product_name: str
-    day: Literal["today", "yesterday"]
+    day: Literal["today", "yesterday", "earlier"]  # "earlier": daily history (Pro + API)
     status: Literal["ok", "not_issued_yet", "not_available"]
     reason: str | None = Field(None, description="Why there is no product, in plain words")
     covers: CoversOut
@@ -526,6 +526,21 @@ class DailySummariesResponse(BaseModel):
 
 
 # ---------------------------------------------------------------- NWS forecast (Phase 3)
+
+
+class DailyHistoryResponse(BaseModel):
+    """v3 Phase 17 part 2 (Pro + API, CSV): CLI and DSM for each of the last `days` climate days,
+    newest first (two rows per day: CLI, then DSM)."""
+
+    generated_at: datetime
+    station_id: str
+    tz: str
+    times_are: Literal["LST"] = "LST"
+    days: int
+    start: date
+    end: date
+    rows: list[DailySummaryRow]
+    sources: list[SourceRef]
 
 
 class ForecastPeriodOut(BaseModel):

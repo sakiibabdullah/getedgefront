@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import { sharedSqlite } from "@/lib/sqlite";
 
 /**
- * The billing tables (Alembic migrations 0008 and 0019). Postgres: schema `billing`, timestamptz, boolean.
+ * The billing tables (Alembic migrations 0008, 0019 and 0020) and the Pro + API tables (0020). Postgres: schema `billing`, timestamptz, boolean.
  * SQLite (local only): main database, ISO text, 0/1. Writes always send ISO strings and real
  * booleans are converted here; reads go through `toDate` / `toBool`.
  */
@@ -24,6 +24,8 @@ export interface BillingTables {
     stripe_customer_id: string;
     status: string;
     price_id: string | null;
+    /** v3 Phase 17 part 2 (migration 0020): the price's Stripe product (Premium or Pro + API) */
+    product_id: string | null;
     current_period_end: string | Date | null;
     cancel_at_period_end: boolean | number;
     cancel_at: string | Date | null;
@@ -51,8 +53,25 @@ export interface BillingTables {
   };
 }
 
+/** Pro + API tables (migration 0020). Postgres: schema `pro`. `day` is a UTC "YYYY-MM-DD". */
+export interface ProTables {
+  api_keys: {
+    id: string;
+    user_id: string;
+    name: string;
+    prefix: string;
+    secret_hash: string;
+    created_at: string | Date;
+    last_used_at: string | Date | null;
+    revoked_at: string | Date | null;
+  };
+  api_usage: { key_id: string; day: string; user_id: string; requests: number };
+  csv_downloads: { user_id: string; day: string; downloads: number };
+}
+
 interface Handle {
   db: Kysely<BillingTables>;
+  pro: Kysely<ProTables>;
   postgres: boolean;
 }
 
@@ -65,14 +84,20 @@ function open(): Handle {
       connectionString: url.replace(/^postgres(ql)?(\+psycopg)?:\/\//, "postgresql://"),
       max: 3,
     });
-    const db = new Kysely<BillingTables>({ dialect: new PostgresDialect({ pool }) });
-    return { db: db.withSchema("billing"), postgres: true };
+    const dialect = new PostgresDialect({ pool });
+    return {
+      db: new Kysely<BillingTables>({ dialect }).withSchema("billing"),
+      pro: new Kysely<ProTables>({ dialect }).withSchema("pro"),
+      postgres: true,
+    };
   }
   if (url.startsWith("sqlite:///")) {
     // Local only: the same connection Better Auth uses (see lib/sqlite.ts).
     const database = sharedSqlite(url.slice("sqlite:///".length));
+    const dialect = new NodeSqliteDialect({ database });
     return {
-      db: new Kysely<BillingTables>({ dialect: new NodeSqliteDialect({ database }) }),
+      db: new Kysely<BillingTables>({ dialect }),
+      pro: new Kysely<ProTables>({ dialect }),
       postgres: false,
     };
   }

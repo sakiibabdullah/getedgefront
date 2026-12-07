@@ -27,6 +27,7 @@ export function snapshotFromStripe(sub: Stripe.Subscription): SubscriptionSnapsh
     userIdFromMetadata: sub.metadata?.user_id || null,
     status: sub.status,
     priceId: items[0]?.price?.id ?? null,
+    productId: stripeId(items[0]?.price?.product as string | { id: string } | null | undefined),
     currentPeriodEnd: periodEnds.length ? date(Math.max(...periodEnds)) : null,
     cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
     cancelAt: date(sub.cancel_at),

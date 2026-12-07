@@ -38,6 +38,9 @@ def _health(session: Session, key: str) -> datetime | None:
     return _utc(h.last_success_at) if h else None
 
 
+Which = Literal["today", "yesterday", "earlier"]
+
+
 def _pick[T: (CliProduct, DsmProduct)](rows: list[T]) -> T | None:
     """Latest final (a later correction or re-issue wins), else the latest intraday."""
     finals = [r for r in rows if r.report_kind == "final"]
@@ -49,9 +52,7 @@ def _errors(v: Any) -> list[str]:
     return [str(e) for e in v] if isinstance(v, list) else []
 
 
-def _cli_row(
-    st: Station, day: date, which: Literal["today", "yesterday"], rows: list[CliProduct]
-) -> s.DailySummaryRow:
+def _cli_row(st: Station, day: date, which: Which, rows: list[CliProduct]) -> s.DailySummaryRow:
     base: dict[str, Any] = {
         "product": "CLI", "product_name": CLI_NAME, "day": which,
         "issuances_for_day": len(rows),
@@ -71,6 +72,8 @@ def _cli_row(
             if which == "today"
             else "Yesterday's CLI has not been received yet. The final report is usually issued "
             "shortly after local midnight."
+            if which == "yesterday"
+            else "No CLI was received for this day."
         )
         return s.DailySummaryRow(
             **base,
@@ -106,9 +109,7 @@ def _cli_row(
     )
 
 
-def _dsm_row(
-    st: Station, day: date, which: Literal["today", "yesterday"], rows: list[DsmProduct]
-) -> s.DailySummaryRow:
+def _dsm_row(st: Station, day: date, which: Which, rows: list[DsmProduct]) -> s.DailySummaryRow:
     base: dict[str, Any] = {
         "product": "DSM", "product_name": DSM_NAME, "day": which,
         "issuances_for_day": len(rows),
@@ -129,6 +130,8 @@ def _dsm_row(
             if which == "today"
             else "Yesterday's final DSM has not been received yet. It is issued after local "
             "midnight."
+            if which == "yesterday"
+            else "No DSM was received for this day."
         )
         return s.DailySummaryRow(
             **base,
@@ -194,6 +197,20 @@ def daily_summaries(session: Session, st: Station, now: datetime) -> s.DailySumm
         _dsm_row(st, yesterday, "yesterday", [r for r in dsms if r.climate_date == yesterday]),
     ]
     none = st.cli_location is None and st.dsm_source is None
+    return s.DailySummariesResponse(
+        generated_at=now,
+        station_id=st.id,
+        tz=st.tz,
+        status="none_available" if none else "ok",
+        message=NONE_MESSAGE if none else None,
+        today=today,
+        yesterday=yesterday,
+        rows=rows,
+        sources=_sources(session, st),
+    )
+
+
+def _sources(session: Session, st: Station) -> list[s.SourceRef]:
     sources = []
     if st.cli_location:
         sources.append(
@@ -219,16 +236,48 @@ def daily_summaries(session: Session, st: Station, now: datetime) -> s.DailySumm
                 last_success_at=_health(session, "dsm_nws"),
             )
         )
-    return s.DailySummariesResponse(
+    return sources
+
+
+HISTORY_MAX_DAYS = 90
+
+
+def daily_history(
+    session: Session, st: Station, now: datetime, days: int
+) -> s.DailyHistoryResponse:
+    """v3 Phase 17 part 2: CLI and DSM for each of the last `days` climate days, newest first."""
+    basis: Literal["LST", "LOCAL"] = "LOCAL" if st.day_basis == "LOCAL" else "LST"
+    today = climate_date(now, st.tz, basis)
+    start = today - timedelta(days=days - 1)
+    clis = list(
+        session.scalars(
+            select(CliProduct).where(
+                CliProduct.station_id == st.id, CliProduct.climate_date >= start
+            )
+        )
+    )
+    dsms = list(
+        session.scalars(
+            select(DsmProduct).where(
+                DsmProduct.station_id == st.id, DsmProduct.climate_date >= start
+            )
+        )
+    )
+    rows: list[s.DailySummaryRow] = []
+    for i in range(days):
+        day = today - timedelta(days=i)
+        which: Which = "today" if i == 0 else "yesterday" if i == 1 else "earlier"
+        rows.append(_cli_row(st, day, which, [r for r in clis if r.climate_date == day]))
+        rows.append(_dsm_row(st, day, which, [r for r in dsms if r.climate_date == day]))
+    return s.DailyHistoryResponse(
         generated_at=now,
         station_id=st.id,
         tz=st.tz,
-        status="none_available" if none else "ok",
-        message=NONE_MESSAGE if none else None,
-        today=today,
-        yesterday=yesterday,
+        days=days,
+        start=start,
+        end=today,
         rows=rows,
-        sources=sources,
+        sources=_sources(session, st),
     )
 
 

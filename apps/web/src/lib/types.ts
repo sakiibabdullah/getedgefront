@@ -281,7 +281,7 @@ export interface Wind {
 export interface DailySummaryRow {
   product: "CLI" | "DSM";
   product_name: string;
-  day: "today" | "yesterday";
+  day: "today" | "yesterday" | "earlier";
   status: "ok" | "not_issued_yet" | "not_available";
   reason: string | null;
   covers: { date: string; kind: "so_far" | "preliminary" | "final" | null };

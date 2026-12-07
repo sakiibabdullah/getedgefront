@@ -189,3 +189,20 @@ def test_status_hfmetar_block_and_public_strip_unchanged(loaded: Engine) -> None
     assert lat["rows"] > 0
     assert lat["fetched"]["count"] + lat["excluded_backfill"] == lat["rows"]
     assert hf["rounding_check"]["pairs"] == 0  # no METAR at a 5-minute mark here
+
+
+def test_pro_history_windows_up_to_seven_days(loaded: Engine) -> None:
+    """v3 Phase 17 part 2: the Pro + API's 5-minute and METAR history (1-168 h, token only)."""
+    c = client(loaded)
+    for path in ("hf-history", "metars-history"):
+        url = f"/api/v1/internal/stations/KDFW/{path}"
+        assert c.get(url).status_code == 403
+        assert c.get(f"{url}?hours=169", headers=H).status_code == 422
+        assert c.get(f"{url}?hours=0", headers=H).status_code == 422
+        week = c.get(f"{url}?hours=168", headers=H)
+        assert week.status_code == 200
+        assert week.headers["Cache-Control"] == "private, no-store"
+        assert week.json()["hours"] == 168
+    day = c.get("/api/v1/internal/stations/KDFW/hf?hours=24", headers=H).json()
+    same = c.get("/api/v1/internal/stations/KDFW/hf-history?hours=24", headers=H).json()
+    assert same["readings"] == day["readings"]

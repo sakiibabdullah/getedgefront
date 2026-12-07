@@ -82,6 +82,7 @@ describe("viewerFromSession", () => {
     expect(viewerFromSession(base, now).tier).toBe("free"); // no summary: Free
     const summary = {
       tier: "premium" as const,
+      plan: "premium" as const,
       state: "trialing" as const,
       premiumUntil: null,
       trialEnd: "2026-12-03T12:00:00.000Z",
@@ -91,9 +92,9 @@ describe("viewerFromSession", () => {
       checkoutAllowed: true,
     };
     expect(viewerFromSession({ ...base, billing: summary }, now).tier).toBe("premium");
-    expect(viewerFromSession({ ...base, billing: { ...summary, tier: "free" } }, now).tier).toBe(
-      "free",
-    );
+    expect(
+      viewerFromSession({ ...base, billing: { ...summary, tier: "free", plan: "free" } }, now).tier,
+    ).toBe("free");
   });
   it("free without a subscription, and fresh for 10 minutes", () => {
     const fresh = viewerFromSession({ user, session: { createdAt: new Date(now - 60_000) } }, now);
