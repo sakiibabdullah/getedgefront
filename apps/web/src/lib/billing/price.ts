@@ -2,6 +2,8 @@ import "server-only";
 
 import { logJson } from "@/lib/deploy";
 
+import { proApiEnabled } from "@/lib/pro/flag";
+
 import { billingConfig, getStripe } from "./stripe";
 
 /** A Premium price as Stripe has it (the amount is never hard-coded). */
@@ -92,7 +94,8 @@ export async function premiumPrices(
 export function priceIdFor(plan: Plan): string | null {
   const c = config();
   if (!c) return null;
-  return plan === "annual" ? c.annualPriceId : plan === "pro" ? c.proPriceId : c.priceId;
+  if (plan === "pro") return proApiEnabled() ? c.proPriceId : null; // parked: not offered
+  return plan === "annual" ? c.annualPriceId : c.priceId;
 }
 
 /** How to recognise a Pro + API subscription: its price, or any price of the same product. */
@@ -100,7 +103,7 @@ export async function proIdentity(
   nowMs = Date.now(),
 ): Promise<{ priceId: string | null; productId: string | null }> {
   const c = config();
-  if (!c?.proPriceId) return { priceId: null, productId: null };
+  if (!c?.proPriceId || !proApiEnabled()) return { priceId: null, productId: null };
   return {
     priceId: c.proPriceId,
     productId: (await stripePrice(c.proPriceId, nowMs))?.product ?? null,
@@ -110,5 +113,5 @@ export async function proIdentity(
 /** The Pro + API price (STRIPE_PRICE_ID_PRO), or null when Pro isn't offered here. */
 export async function proPrice(nowMs = Date.now()): Promise<PremiumPrice | null> {
   const c = config();
-  return c?.proPriceId ? stripePrice(c.proPriceId, nowMs) : null;
+  return c?.proPriceId && proApiEnabled() ? stripePrice(c.proPriceId, nowMs) : null;
 }

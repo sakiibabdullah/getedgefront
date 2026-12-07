@@ -115,20 +115,19 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
      `--tax-code` to change) and a monthly price of **$20.00 USD** (lookup key
      `edgefront_premium_monthly_usd`, tax exclusive: tax is added on top), plus the annual price
      **$200.00 USD/year** (`edgefront_premium_annual_usd`).
-   - Product **EdgeFront Pro + API** (v3 Phase 17 part 2) with a monthly price of **$49.00 USD**
-     (`edgefront_pro_api_monthly_usd`, tax exclusive). No trial.
+   - Only with `--with-pro` (Pro + API is parked; leave it out): product **EdgeFront Pro + API**
+     with a monthly price of **$49.00 USD** (`edgefront_pro_api_monthly_usd`, tax exclusive).
    - **Customer Portal** configuration: update payment method, invoice history, cancel at period
      end (no cancellation-reason question), no quantity changes, no email editing; returns to
-     `/account`. **Plan switching is on** (v3 Phase 17 part 2) between Premium monthly, Premium
-     annual and Pro + API: a switch is charged at once with a prorated credit for the unused time,
-     except a switch to a shorter billing period (annual → monthly), which waits for the renewal.
-     See docs/phase17-plan.md § Plan switching for the two cases Stripe's portal can't match.
+     `/account`. **Plan switching is on** between Premium monthly and annual (Terms §5 "Changing
+     plans"): monthly → annual at once, with the unused part of the month credited; annual →
+     monthly at the end of the annual period, no refund.
    - **Webhook endpoint** on the URL above with exactly these events:
      `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
      `customer.subscription.deleted`, `customer.subscription.trial_will_end`, `invoice.paid`,
      `invoice.payment_failed` (API version pinned to `2026-11-18.endive`).
 
-   It prints `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_ANNUAL` (v3 Phase 17: $200/yr), `STRIPE_PRICE_ID_PRO` ($49/month), `STRIPE_PORTAL_CONFIGURATION_ID` and, the first time only,
+   It prints `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_ANNUAL` (v3 Phase 17: $200/yr), `STRIPE_PRICE_ID_PRO` (only with `--with-pro`), `STRIPE_PORTAL_CONFIGURATION_ID` and, the first time only,
    `STRIPE_WEBHOOK_SECRET` (Stripe shows it once; lost → Developers → Webhooks → Roll secret).
 8. **Railway → web → Variables**, then Deploy:
 
@@ -138,7 +137,7 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
    | `STRIPE_WEBHOOK_SECRET` | `whsec_…` from step 7 | 🔒 |
    | `STRIPE_PRICE_ID` | `price_…` from step 7 | |
    | `STRIPE_PRICE_ID_ANNUAL` | the annual `price_…` from step 7 (optional: unset = monthly only) | |
-   | `STRIPE_PRICE_ID_PRO` | the Pro + API `price_…` from step 7 (optional: unset = Pro not offered, and no account counts as Pro) | |
+   | `STRIPE_PRICE_ID_PRO` | leave unset: Pro + API is parked (it also needs `PRO_API_ENABLED=true`) | |
    | `STRIPE_PORTAL_CONFIGURATION_ID` | `bpc_…` from step 7 | |
    | `STRIPE_MANAGED_PAYMENTS` | `true` (step 5; also the default) | |
    | `BILLING_TEST_ALLOWLIST` | the emails allowed to subscribe while in test mode, e.g. `you@yourdomain.com` (comma-separated; `@domain` allows a whole domain; empty = nobody) | |

@@ -44,7 +44,13 @@ renewal is sent once. The live checklist row is in `infra/launch/CHECKLIST.md`.
 8. CSV for Premium and Pro + API (not Free), at most 50 downloads a day per account.
 9. `getedgefront.com/api/pro/v1` for now.
 
-## 4. Built: Pro + API back end (branch `v3-phase-17-pro-api`)
+## 4. Built, then parked: Pro + API back end (branch `v3-phase-17-pro-api`)
+
+**Parked (owner, 2026-12-07):** the API is for later. The code stays, switched off by
+`PRO_API_ENABLED` (default false): no Pro plan on any page, in checkout or in the portal; no
+account counts as Pro; `/api/pro/v1/*` and `/api/account/api-keys*` answer 404.
+`stripe-setup.mjs` sets up Pro only with `--with-pro`. CSV downloads (Premium) are not parked.
+The plan-switching gaps below only concern Pro and are parked with it.
 
 - **Stripe:** `stripe-setup.mjs` creates the product "EdgeFront Pro + API" with a price of
   $49/month (`edgefront_pro_api_monthly_usd`). It prints `STRIPE_PRICE_ID_PRO` and turns plan

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { getViewer } from "@/lib/auth/viewer";
 import { fromOurSite, json } from "@/lib/billing/http";
+import { proApiEnabled } from "@/lib/pro/flag";
 import { generateKey, hashKey, keyPrefix } from "@/lib/pro/keys";
 import {
   API_PER_MINUTE,
@@ -22,6 +23,7 @@ import { csvDownloadsOn, dailyUsage, insertKey, listKeys, requestsSince } from "
  * POST {name}: a new key, shown in this response only. Pro + API accounts, at most 3 active keys.
  */
 export async function GET() {
+  if (!proApiEnabled()) return new Response(null, { status: 404 }); // parked (PRO_API_ENABLED)
   const v = await getViewer();
   if (!v.user) return json({ code: "signed_out" }, 401);
   const now = new Date();
@@ -49,6 +51,7 @@ export async function GET() {
 } // prettier-ignore
 
 export async function POST(req: Request) {
+  if (!proApiEnabled()) return new Response(null, { status: 404 }); // parked (PRO_API_ENABLED)
   if (!fromOurSite(req)) return json({ code: "bad_origin" }, 403);
   const v = await getViewer();
   if (!v.user) return json({ code: "signed_out" }, 401);

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { planOf, type Entitlement } from "@/lib/billing/entitlement";
 
 import { cell, DATASETS, toCsv } from "./csv";
+import { proApiEnabled } from "./flag";
 import { generateKey, hashKey, KEY_PATTERN, keyFromRequest, keyPrefix } from "./keys";
 import { monthStart, monthsBack, secondsToNextDay, secondsToNextMonth, utcDay } from "./limits";
 import { ENDPOINTS, envelope, resolve, stripVenues } from "./routes";
@@ -109,5 +110,13 @@ describe("plan: Pro + API by product or price", () => {
     expect(
       planOf({ tier: "free", state: "free", subscription: null, premiumUntil: null }, pro),
     ).toBe("free");
+  });
+});
+
+describe("Pro + API is parked by default (owner, 2026-12-07)", () => {
+  it("on only with PRO_API_ENABLED=true", () => {
+    expect(proApiEnabled({})).toBe(false);
+    expect(proApiEnabled({ PRO_API_ENABLED: "1" })).toBe(false);
+    expect(proApiEnabled({ PRO_API_ENABLED: "true" })).toBe(true);
   });
 });

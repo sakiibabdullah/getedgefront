@@ -1,5 +1,6 @@
 import { apiInternalUrl } from "@/lib/api";
 import { logJson } from "@/lib/deploy";
+import { proApiEnabled } from "@/lib/pro/flag";
 import { apiError, PRO_HEADERS, proApiGate } from "@/lib/pro/gate";
 import { API_PER_MONTH } from "@/lib/pro/limits";
 import { envelope, resolve } from "@/lib/pro/routes";
@@ -10,6 +11,7 @@ import { envelope, resolve } from "@/lib/pro/routes";
  * lib/pro/routes.ts for the endpoints and lib/pro/gate.ts for keys and limits.
  */
 export async function GET(req: Request, ctx: RouteContext<"/api/pro/v1/[...path]">) {
+  if (!proApiEnabled()) return new Response(null, { status: 404 }); // parked (PRO_API_ENABLED)
   const { path } = await ctx.params;
   const url = new URL(req.url);
   const route = resolve(path, url.searchParams);

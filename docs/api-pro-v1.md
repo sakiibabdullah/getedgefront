@@ -1,5 +1,8 @@
 # Pro + API v1: technical reference
 
+**Parked (owner, 2026-12-07):** all of this is off unless `PRO_API_ENABLED=true`. Until then,
+every route below answers 404 and no Pro plan is offered. CSV downloads (Premium) are on.
+
 This is the engineering reference: what the back end serves today. The public docs page will be
 built from the designer's design. The API terms are the owner's and are not written here.
 

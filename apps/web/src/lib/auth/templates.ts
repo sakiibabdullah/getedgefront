@@ -20,6 +20,8 @@ export interface Email {
   subject: string;
   html: string;
   text: string;
+  /** Where replies go (default: EMAIL_FROM). */
+  replyTo?: string;
 }
 
 const ESC: Record<string, string> = {
@@ -172,21 +174,59 @@ export const subscriptionCancelled = (to: string, until: string, accountUrl: str
   );
 
 /** v3 Phase 17 (Florida Stat. 501.165(2)(b)): sent ~45 days before an annual plan renews.
- * `renewsOn` is the renewal date ("Dec 3, 2027"); `amount` the price with its tax wording
- * ("$200 plus applicable tax"), both from Stripe. */
-export const renewalNotice = (to: string, renewsOn: string, amount: string, accountUrl: string) =>
-  make(
-    "renewal_notice",
-    to,
-    `Your EdgeFront Premium annual plan renews on ${renewsOn}`,
-    "Your annual plan renews soon",
-    [
-      `Your EdgeFront Premium annual subscription renews automatically on ${renewsOn} unless you cancel before then. On that date your card will be charged ${amount} for another year.`,
-      `To cancel, open your account page and choose Manage billing (Account → Manage billing) before ${renewsOn}. You keep Premium until then and won't be charged again.`,
-      "To keep Premium, you don't need to do anything.",
-    ],
-    { label: "Manage billing", url: accountUrl },
-  );
+ * Owner's copy (annual-plan-addendum.md §4), word for word; only the placeholders are filled.
+ * `price` "$200.00"; `amountWithTax` "$214.00", from Stripe's preview of the renewal invoice, when
+ * known; `card` "Visa ending 4242" when known (else "your payment method on file"). Its own
+ * footer: a required notice, so no unsubscribe link. Replies go to the support address. */
+export interface RenewalNoticeInput {
+  renewsOn: string;
+  price: string;
+  amountWithTax: string | null;
+  card: string | null;
+  accountUrl: string;
+}
+
+export function renewalNotice(to: string, n: RenewalNoticeInput): Email {
+  const withTax = n.amountWithTax ? ` (${n.amountWithTax} including tax)` : "";
+  const card = n.card ? `your ${n.card}` : "your payment method on file";
+  const subject = `Your EdgeFront Premium annual plan renews on ${n.renewsOn}`;
+  const b = (t: string) => `<strong>${esc(t)}</strong>`;
+  const p = (inner: string) => `<p style="margin:0 0 16px;line-height:1.5">${inner}</p>`;
+  const link = (url: string, label = url) =>
+    `<a href="${esc(url)}" style="color:#0A6E69">${esc(label)}</a>`;
+  const small = 'style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#4A5552"';
+  const html =
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subject)}</title></head>` +
+    `<body style="margin:0;padding:24px;background:#F4F5F2;color:#101A1C;font-family:Arial,Helvetica,sans-serif;font-size:16px">` +
+    `<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #DDE1DC;border-radius:12px;padding:28px">` +
+    p("Hi,") +
+    p(
+      `Your ${b(`EdgeFront Premium annual plan renews automatically on ${n.renewsOn}`)}. On that date we'll charge ${b(`${n.price} plus applicable tax`)}${esc(withTax)} to ${esc(card)}, unless you cancel before then.`,
+    ) +
+    p(
+      `${b("To cancel or change plans:")} sign in and go to ${b("Account → Manage billing")}: ${link(n.accountUrl)}. If you cancel, you keep Premium until ${esc(n.renewsOn)} and won't be charged again.`,
+    ) +
+    p(
+      `Questions? Reply to this email or write to ${link(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL)}.`,
+    ) +
+    `<p ${small}>EdgeFront · ${link(`${SITE_URL}/terms`, "Terms")} · ${link(`${SITE_URL}/refund`, "Refund & Cancellation Policy")}</p>` +
+    `<p ${small}>You're receiving this because you have an annual subscription. It's a required notice, so there is no unsubscribe link.</p>` +
+    `</div></body></html>`;
+  const text = [
+    "Hi,",
+    "",
+    `Your EdgeFront Premium annual plan renews automatically on ${n.renewsOn}. On that date we'll charge ${n.price} plus applicable tax${withTax} to ${card}, unless you cancel before then.`,
+    "",
+    `To cancel or change plans: sign in and go to Account → Manage billing: ${n.accountUrl}. If you cancel, you keep Premium until ${n.renewsOn} and won't be charged again.`,
+    "",
+    `Questions? Reply to this email or write to ${SUPPORT_EMAIL}.`,
+    "",
+    `EdgeFront · Terms: ${SITE_URL}/terms · Refund & Cancellation Policy: ${SITE_URL}/refund`,
+    "",
+    "You're receiving this because you have an annual subscription. It's a required notice, so there is no unsubscribe link.",
+  ].join("\n");
+  return { kind: "renewal_notice", to, subject, html, text, replyTo: SUPPORT_EMAIL };
+}
 
 /** Phase 11 B4: an operator alert (to ALERT_EMAIL, never to a customer). Plain facts only. */
 export const operatorAlert = (to: string, subject: string, lines: string[]) =>

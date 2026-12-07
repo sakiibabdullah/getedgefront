@@ -29,21 +29,27 @@ EdgeFront shows weather observations, daily climate reports, forecasts and model
 - Tell us at support@getedgefront.com if you think your account has been used without permission.
 
 ## 5. Premium subscription, free trial and automatic renewal
-**Price.** Premium costs **$20.00 per month plus any applicable sales tax, VAT or GST** ("tax"), unless a different price is shown to you at checkout. The price shown at checkout is the price you agree to.
+**Price.** Premium is offered as a **monthly plan at $20.00 per month** or an **annual plan at $200.00 per year**, in each case **plus any applicable sales tax, VAT or GST** ("tax"), unless a different price is shown to you at checkout. The price and plan shown at checkout are the ones you agree to.
 
 **Free trial.**
 - New subscribers get a **7-day free trial**. A payment card is required to start it.
-- **Unless you cancel before the trial ends, your subscription starts automatically and you will be charged $20.00 plus tax** on the day the trial ends.
+- **Unless you cancel before the trial ends, your subscription starts automatically and you will be charged the price of the plan you chose (for example $20.00 for the monthly plan or $200.00 for the annual plan), plus tax,** on the day the trial ends.
 - Each account may use the free trial **only once**.
 - We will email you a reminder before the trial ends (3 days before it ends).
 
-**AUTOMATIC RENEWAL.** **Your Premium subscription renews automatically every month and your payment method is charged $20.00 plus tax at the start of each monthly period, until you cancel.**
+**AUTOMATIC RENEWAL.** **Your Premium subscription renews automatically at the end of each billing period until you cancel. On the monthly plan, your payment method is charged $20.00 plus tax at the start of each monthly period. On the annual plan, your payment method is charged $200.00 plus tax at the start of each yearly period.**
+
+**Annual renewal reminder.** If you are on the annual plan, we will email you **at least 30 and no more than 60 days before** your renewal date. The email tells you the renewal date and price, that your plan will renew automatically unless you cancel, and how to cancel.
 
 **How to cancel.** You can cancel at any time online:
 - in your account, under **Account → Manage billing**; or
 - from your Link account at link.com.
 
 Cancellation takes effect at the end of your current paid period. You keep Premium until then and are not charged again. For details, see our [Refund & Cancellation Policy](/refund), or contact us at support@getedgefront.com.
+
+**Changing plans.** You can switch between the monthly and annual plans under **Account → Manage billing**.
+- **Monthly to annual:** the change takes effect immediately. The unused part of your current month is credited toward the annual price.
+- **Annual to monthly:** the change takes effect at the end of your current annual period. Until then you keep the annual plan, and there is no refund for the remaining months.
 
 **Who processes your payment.**
 - Payments are processed by **Link**, a service of Stripe, which acts as the reseller and **merchant of record** for your purchase ("Sold through Link").

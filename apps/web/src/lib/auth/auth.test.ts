@@ -150,12 +150,6 @@ describe("transactional email footer (Phase 11 B8)", () => {
       T.verifyEmail("a@example.org", "https://getedgefront.com/v?t=1"),
       T.trialEnding("a@example.org", "Dec 5, 2026", "$21.40", "https://getedgefront.com/account"),
       T.subscriptionCancelled("a@example.org", "Dec 5, 2026", "https://getedgefront.com/account"),
-      T.renewalNotice(
-        "a@example.org",
-        "Dec 5, 2027",
-        "$200 plus applicable tax",
-        "https://getedgefront.com/account",
-      ),
     ]) {
       expect(e.html).toContain('href="mailto:support@getedgefront.com"');
       expect(e.html).toContain('href="https://getedgefront.com/terms"');

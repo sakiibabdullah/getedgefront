@@ -127,10 +127,9 @@ test.describe("billing", () => {
     const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(end.items.data[0]!.current_period_end * 1000));
     const mail = notices()[0]!;
     expect(mail.subject).toBe(`Your EdgeFront Premium annual plan renews on ${day}`);
-    expect(mail.text).toContain(`renews automatically on ${day} unless you cancel before then`);
-    expect(mail.text).toContain("charged $200 plus applicable tax for another year");
-    expect(mail.text).toContain("Account → Manage billing");
-    expect(mail.text).toContain("http://localhost:3000/account");
+    expect(mail.text).toContain(`Your EdgeFront Premium annual plan renews automatically on ${day}. On that date we'll charge $200.00 plus applicable tax to your Visa ending 4242, unless you cancel before then.`);
+    expect(mail.text).toContain("sign in and go to Account → Manage billing: http://localhost:3000/account.");
+    expect(mail.text).toContain("It's a required notice, so there is no unsubscribe link.");
     // the next day's run sends nothing new for the same renewal
     expect((await run()).status()).toBe(200);
     expect(notices()).toHaveLength(1);

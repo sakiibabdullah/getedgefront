@@ -6,7 +6,7 @@ This policy is part of our [Terms of Service](/terms). It applies to the EdgeFro
 
 ## Free trial
 - New subscribers get a **7-day free trial**. A payment card is required to start it.
-- **If you don't cancel before the trial ends, you will automatically be charged $20.00 plus applicable tax on the day the trial ends, and every month after that until you cancel.**
+- **If you don't cancel before the trial ends, you will automatically be charged for the plan you chose ($20.00 per month, or $200.00 per year), plus applicable tax, on the day the trial ends, and at the start of every following monthly or yearly period until you cancel.**
 - We email you a reminder before the trial ends (3 days before it ends).
 - If you cancel during the trial, you will not be charged.
 - The free trial is available **once per account**.
@@ -19,13 +19,16 @@ You can cancel online at any time. You don't need to call or email anyone.
 You can also cancel from your **Link account** at link.com.
 
 **What happens after you cancel:**
-- Your cancellation takes effect at the **end of your current paid period**.
+- Your cancellation takes effect at the **end of your current paid period**: the end of the month on the monthly plan, or the end of the year on the annual plan.
 - You keep Premium until then.
 - You **won't be charged again**.
 - You'll receive a confirmation email from EdgeFront with the date your Premium ends.
 
+## Annual plan reminder
+If you are on the annual plan, we email you **30 to 60 days before** it renews, with the renewal date, the price and how to cancel. If you cancel before the renewal date, you won't be charged for the next year.
+
 ## Refunds
-Subscription payments are **non-refundable**, including for partial months, unused time, or if you forget to cancel. The exceptions are:
+Subscription payments are **non-refundable**, including for partial months or years, unused time on the annual plan, or if you forget to cancel. The exceptions are:
 1. **Billing errors.** We will refund duplicate charges, or charges for the wrong amount.
 2. **Charges after you cancelled.** If you were charged after cancelling because of an error on our side or the payment processor's, we will refund that charge.
 3. **Where the law requires it.** If you are a consumer in a country whose law gives you a right to cancel or a refund, nothing in this policy limits that right.
@@ -51,7 +54,7 @@ We reply within **2 business days**.
 Please contact us before disputing a charge with your bank. Most billing problems can be fixed quickly.
 
 ## Price changes
-- We will email you **at least 30 days before** a price change applies to your subscription.
+- We will email you **at least 30 days before** a price change applies to your subscription (on the annual plan, the new price applies from your next renewal).
 - If you don't want to continue at the new price, cancel before the change takes effect and you won't be charged the new price.
 
 ## Contact
