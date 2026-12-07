@@ -20,6 +20,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 const prices = new Map([
   ["price_e2e_premium", { id: "price_e2e_premium", object: "price", active: true, unit_amount: 2000, currency: "usd", tax_behavior: "exclusive", recurring: { interval: "month", interval_count: 1 }, product: "prod_e2e" }],
+  ["price_e2e_premium_annual", { id: "price_e2e_premium_annual", object: "price", active: true, unit_amount: 20000, currency: "usd", tax_behavior: "exclusive", recurring: { interval: "year", interval_count: 1 }, product: "prod_e2e" }],
 ]); // prettier-ignore
 const customers = new Map(); // id -> customer
 const sessions = new Map(); // id -> { params, customer, ... }
@@ -204,7 +205,7 @@ createServer(async (req, res) => {
     return html(
       res,
       "Fake Checkout",
-      `<h1>Subscribe to EdgeFront Premium</h1><p data-testid="offer">${trial}</p><p>Card: 4242 4242 4242 4242</p><form method="post" action="/checkout/${s.id}/complete"><button type="submit">${s.trial_days ? "Start trial" : "Subscribe"}</button></form><p><a href="${s.cancel_url}">Back</a></p>`,
+      `<h1>Subscribe to EdgeFront Premium</h1><p data-testid="offer">${trial}</p><p data-testid="line-price">${s.price}</p><p>Card: 4242 4242 4242 4242</p><form method="post" action="/checkout/${s.id}/complete"><button type="submit">${s.trial_days ? "Start trial" : "Subscribe"}</button></form><p><a href="${s.cancel_url}">Back</a></p>`,
     );
   }
   if (req.method === "POST" && (m = p.match(/^\/checkout\/([^/]+)\/complete$/))) {
@@ -233,7 +234,8 @@ createServer(async (req, res) => {
             price,
             quantity: 1,
             current_period_start: now(),
-            current_period_end: trialEnd ?? now() + 30 * DAY,
+            current_period_end:
+              trialEnd ?? now() + (price.recurring.interval === "year" ? 365 : 30) * DAY,
           },
         ],
       },

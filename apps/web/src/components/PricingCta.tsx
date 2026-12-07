@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import {
   CheckoutButton,
@@ -25,11 +26,13 @@ export function PricingCta(props: {
   testModeGate?: boolean;
   /** from Stripe (server); the renewal terms are shown next to the button (ROSCA) */
   price?: DisclosurePrice | null;
+  /** v3 Phase 17: the annual price, when this server offers it */
+  annualPrice?: DisclosurePrice | null;
 }) {
   // The terms + button + agreement line appear once the session is known; their space is kept
   // from the first paint so nothing below moves (CLS).
   return (
-    <div className={props.price ? "min-h-[15rem] sm:min-h-[12.5rem]" : ""}>
+    <div className={props.price ? "min-h-[18rem] sm:min-h-[15.5rem]" : ""}>
       <PricingCtaInner {...props} />
     </div>
   );
@@ -37,18 +40,24 @@ export function PricingCta(props: {
 
 function PricingCtaInner({
   testModeGate = false,
-  price = null,
+  price: monthly = null,
+  annualPrice = null,
 }: {
   testModeGate?: boolean;
   price?: DisclosurePrice | null;
+  annualPrice?: DisclosurePrice | null;
 }) {
   const { isPending, signedIn, emailVerified, email, billing } = useBilling();
+  const [plan, setPlan] = useState<"monthly" | "annual">("monthly");
+  const price = plan === "annual" && annualPrice ? annualPrice : monthly;
+  const picker = monthly && annualPrice ? <PlanPicker plan={plan} onChange={setPlan} /> : null;
   if (isPending) return <span aria-hidden className="block h-10 w-48" />;
   // While Stripe is in test mode only allow-listed accounts may subscribe (owner decision).
   if (!signedIn && testModeGate) return <ComingSoon />;
   if (!signedIn) {
     return (
       <div className="flex flex-col items-start gap-2.5">
+        {picker}
         <CheckoutDisclosure price={price} trial />
         <Link href="/signin?next=%2Fpricing" className={linkBtn}>
           Start 7-day free trial
@@ -70,8 +79,12 @@ function PricingCtaInner({
   if (!price) return <CheckoutDisclosure price={null} trial={billing.trialEligible} />;
   return (
     <div className="flex flex-col items-start gap-2.5">
+      {picker}
       <CheckoutDisclosure price={price} trial={billing.trialEligible} />
-      <CheckoutButton label={billing.trialEligible ? "Start 7-day free trial" : "Subscribe"} />
+      <CheckoutButton
+        label={billing.trialEligible ? "Start 7-day free trial" : "Subscribe"}
+        plan={price === annualPrice ? "annual" : "monthly"}
+      />
       <AgreeLine trial={billing.trialEligible} />
     </div>
   );
@@ -83,5 +96,35 @@ function ComingSoon() {
     <span className="inline-flex min-h-10 items-center self-start rounded-[10px] bg-[#E7EAE6] px-4 text-sm font-semibold text-muted">
       Subscriptions aren&apos;t available right now
     </span>
+  );
+}
+
+/** Monthly or annual billing (v3 Phase 17). The renewal terms below follow the choice. */
+function PlanPicker({
+  plan,
+  onChange,
+}: {
+  plan: "monthly" | "annual";
+  onChange: (p: "monthly" | "annual") => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Billing period"
+      className="flex gap-1 rounded-[10px] bg-[#EEF1EF] p-1"
+      data-testid="plan-picker"
+    >
+      {(["monthly", "annual"] as const).map((p) => (
+        <button
+          key={p}
+          type="button"
+          aria-pressed={plan === p}
+          onClick={() => onChange(p)}
+          className={`min-h-9 rounded-[7px] px-3.5 text-[13px] font-medium ${plan === p ? "bg-surface text-ink shadow-sm" : "text-text-2 hover:text-ink"}`}
+        >
+          {p === "monthly" ? "Monthly" : "Annual"}
+        </button>
+      ))}
+    </div>
   );
 }

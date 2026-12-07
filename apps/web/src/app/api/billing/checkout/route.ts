@@ -2,6 +2,7 @@ import { siteUrl } from "@/lib/auth/server";
 import { getViewer } from "@/lib/auth/viewer";
 import { checkoutAllowed } from "@/lib/billing/allowlist";
 import { trialEligible } from "@/lib/billing/entitlement";
+import { priceIdFor } from "@/lib/billing/price";
 import { fromOurSite, json } from "@/lib/billing/http";
 import { sqlStore } from "@/lib/billing/store";
 import { billingConfig, getStripe } from "@/lib/billing/stripe";
@@ -10,7 +11,8 @@ import { logJson } from "@/lib/deploy";
 
 /**
  * Starts Stripe Checkout for Premium (v2 Phase 8). Created on the server only: the price comes
- * from STRIPE_PRICE_ID, the customer is the user's own (created once), the trial is given only
+ * from STRIPE_PRICE_ID (monthly) or STRIPE_PRICE_ID_ANNUAL (annual, v3 Phase 17; the browser
+ * only names the plan), the customer is the user's own (created once), the trial is given only
  * to accounts that never had one, and each click has its own idempotency key.
  */
 export async function POST(req: Request) {
@@ -31,9 +33,13 @@ export async function POST(req: Request) {
   // Test mode (also production until Phase 11): only allow-listed emails may subscribe.
   if (!checkoutAllowed(user.email)) return json({ code: "not_available" }, 403);
 
-  const body = (await req.json().catch(() => ({}))) as { clickId?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { clickId?: unknown; plan?: unknown };
   const clickId = typeof body.clickId === "string" ? body.clickId : "";
   if (!/^[A-Za-z0-9-]{8,64}$/.test(clickId)) return json({ code: "bad_request" }, 400);
+  const plan = body.plan === undefined ? "monthly" : body.plan;
+  if (plan !== "monthly" && plan !== "annual") return json({ code: "bad_request" }, 400);
+  const priceId = priceIdFor(plan);
+  if (!priceId) return json({ code: "bad_request" }, 400); // annual not offered here
 
   try {
     const stripe = getStripe();
@@ -52,13 +58,13 @@ export async function POST(req: Request) {
       checkoutSessionParams({
         customerId,
         userId: user.id,
-        priceId: config.priceId,
+        priceId,
         withTrial: trialEligible(existing?.trialUsedAt ?? null, subs),
         siteUrl: siteUrl(),
         taxEnabled: config.taxEnabled,
         managedPayments: config.managedPayments,
       }),
-      { idempotencyKey: `checkout:${user.id}:${clickId}` },
+      { idempotencyKey: `checkout:${user.id}:${clickId}:${plan}` },
     );
     if (!session.url) throw new Error("checkout session has no url");
     return json({ url: session.url });

@@ -45,10 +45,12 @@ async function post(path: string, body: unknown): Promise<{ url?: string; code?:
 }
 
 /** Starts Stripe Checkout; navigates there, or returns why it couldn't. */
-export async function startCheckout(): Promise<BillingActionError | null> {
+export async function startCheckout(
+  plan: "monthly" | "annual" = "monthly",
+): Promise<BillingActionError | null> {
   try {
     // a new idempotency key per click: a double click can't create two sessions
-    const out = await post("/api/billing/checkout", { clickId: crypto.randomUUID() });
+    const out = await post("/api/billing/checkout", { clickId: crypto.randomUUID(), plan });
     if (out.url) {
       window.location.assign(out.url);
       return null;

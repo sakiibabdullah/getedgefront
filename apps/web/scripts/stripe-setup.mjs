@@ -6,7 +6,7 @@
 //   options: [--webhook-url https://getedgefront.com/api/stripe/webhook]
 //            [--site https://getedgefront.com] [--tax-code txcd_10000000]
 //
-// Creates or checks: product + price ($20.00 USD monthly, tax-exclusive), Customer Portal
+// Creates or checks: product + prices ($20 USD monthly, $200 USD yearly, tax-exclusive), Customer Portal
 // configuration, webhook endpoint, the Managed Payments payment-method configurations (cards,
 // Apple Pay, Google Pay and Link only), and reports the account's public details.
 // Prints only IDs and settings, never a secret: the webhook signing secret is revealed in the
@@ -19,6 +19,8 @@ const API_VERSION = "2026-11-18.endive"; // same as src/lib/billing/stripe.ts
 const PRODUCT_KEY = "edgefront_premium";
 const LOOKUP_KEY = "edgefront_premium_monthly_usd";
 const AMOUNT = 2000; // $20.00 a month; change the price in Stripe, not here (see the doc)
+const LOOKUP_KEY_ANNUAL = "edgefront_premium_annual_usd";
+const AMOUNT_ANNUAL = 20000; // $200.00 a year (owner Q43, v3 Phase 17)
 const EVENTS = [
   "checkout.session.completed",
   "customer.subscription.created",
@@ -82,32 +84,50 @@ if (product) {
   console.log(`+ created product ${product.id} (tax code ${TAX_CODE})`);
 }
 
-// 2. Price (found by lookup key; the amount shown on the site is read from it)
-const prices = await stripe.prices.list({ lookup_keys: [LOOKUP_KEY], active: true, limit: 1 });
-let price = prices.data[0];
-if (price) {
-  // Prices can't be edited in Stripe; a wrong one is reported, never silently replaced.
-  const ok =
-    price.currency === "usd" &&
-    price.recurring?.interval === "month" &&
-    price.unit_amount === AMOUNT &&
-    price.tax_behavior === "exclusive";
-  console.log(
-    `✓ price ${price.id} ${price.unit_amount / 100} ${price.currency}/${price.recurring?.interval} tax ${price.tax_behavior}${ok ? "" : "  ⚠ expected 20.00 usd/month, tax exclusive"}`,
-  );
-} else {
-  price = await stripe.prices.create({
-    product: product.id,
-    unit_amount: AMOUNT,
-    currency: "usd",
-    recurring: { interval: "month" },
-    lookup_key: LOOKUP_KEY,
-    tax_behavior: "exclusive", // sales tax added on top when Stripe Tax collection is switched on
-    nickname: "Premium monthly (USD)",
-  });
-  console.log(`+ created price ${price.id} $${AMOUNT / 100}/month`);
+// 2. Prices (found by lookup key; the amounts shown on the site are read from them): Premium
+// monthly ($20) and, from v3 Phase 17, annual ($200/yr).
+async function ensurePrice({ lookupKey, amount, interval, nickname }) {
+  const found = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
+  let price = found.data[0];
+  if (price) {
+    // Prices can't be edited in Stripe; a wrong one is reported, never silently replaced.
+    const ok =
+      price.currency === "usd" &&
+      price.recurring?.interval === interval &&
+      price.unit_amount === amount &&
+      price.tax_behavior === "exclusive";
+    const want = `${(amount / 100).toFixed(2)} usd/${interval}, tax exclusive`;
+    console.log(
+      `✓ price ${price.id} ${price.unit_amount / 100} ${price.currency}/${price.recurring?.interval} tax ${price.tax_behavior}${ok ? "" : `  ⚠ expected ${want}`}`,
+    );
+  } else {
+    price = await stripe.prices.create({
+      product: product.id,
+      unit_amount: amount,
+      currency: "usd",
+      recurring: { interval },
+      lookup_key: lookupKey,
+      tax_behavior: "exclusive", // sales tax added on top when Stripe Tax collection is switched on
+      nickname,
+    });
+    console.log(`+ created price ${price.id} $${amount / 100}/${interval}`);
+  }
+  return price;
 }
+const price = await ensurePrice({
+  lookupKey: LOOKUP_KEY,
+  amount: AMOUNT,
+  interval: "month",
+  nickname: "Premium monthly (USD)",
+});
 out.push(`STRIPE_PRICE_ID=${price.id}`);
+const annual = await ensurePrice({
+  lookupKey: LOOKUP_KEY_ANNUAL,
+  amount: AMOUNT_ANNUAL,
+  interval: "year",
+  nickname: "Premium annual (USD)",
+});
+out.push(`STRIPE_PRICE_ID_ANNUAL=${annual.id}`);
 
 // 3. Customer Portal: update card, invoices, cancel at period end; no plan or quantity changes
 const portalFeatures = {

@@ -7,7 +7,7 @@ import { logJson } from "@/lib/deploy";
 import { checkoutAllowed } from "./allowlist";
 import { entitlementFrom, trialEligible, type Entitlement } from "./entitlement";
 import { CARD_BRANDS } from "./format";
-import { premiumPrice, type PremiumPrice } from "./price";
+import { premiumPrice, stripePrice, type PremiumPrice } from "./price";
 import { sqlStore } from "./store";
 import { billingConfig, getStripe } from "./stripe";
 
@@ -45,19 +45,23 @@ export async function accountBilling(
     store.customerOf(userId),
   ]);
   const entitlement = entitlementFrom(subs, now);
+  // The price of the user's own Premium subscription (monthly or annual), else the monthly offer.
+  const subPrice =
+    entitlement.tier === "premium" ? (entitlement.subscription?.priceId ?? null) : null;
   const out: AccountBilling = {
     entitlement,
     trialEligible: trialEligible(customer?.trialUsedAt ?? null, subs),
     hasCustomer: customer !== null,
     billingEnabled: enabled,
     checkoutAllowed: enabled && checkoutAllowed(email),
-    price: enabled ? await premiumPrice() : null,
+    price: null,
     card: null,
     amountDue: null,
     nextCharge: null,
     failedAt: null,
     nextAttempt: null,
   };
+  if (enabled) out.price = subPrice ? await stripePrice(subPrice) : await premiumPrice();
   const sub = entitlement.subscription;
   if (!enabled || !sub || entitlement.tier !== "premium") return out;
   try {

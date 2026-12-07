@@ -112,6 +112,7 @@ jobs:
       E2E_FAKE_STRIPE_URL: http://localhost:4466
       STRIPE_SECRET_KEY: sk_test_ci_fake_placeholder
       STRIPE_PRICE_ID: price_e2e_premium
+      STRIPE_PRICE_ID_ANNUAL: price_e2e_premium_annual
       STRIPE_WEBHOOK_SECRET: whsec_e2e_secret
       BILLING_TEST_ALLOWLIST: "@example.org" # test accounts only; @example.net checks the gate
       # v2 Phase 10: web → API Premium routes (a CI-only placeholder, the same on both sides).
