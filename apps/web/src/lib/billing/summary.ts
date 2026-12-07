@@ -3,12 +3,15 @@ import "server-only";
 import { logJson } from "@/lib/deploy";
 
 import { checkoutAllowed } from "./allowlist";
-import { entitlementFrom, trialEligible } from "./entitlement";
+import { entitlementFrom, planOf, trialEligible } from "./entitlement";
+import { proIdentity } from "./price";
 import { sqlStore } from "./store";
 import { billingConfig } from "./stripe";
 import { FREE_SUMMARY, type BillingSummary } from "./types";
 
 export { FREE_SUMMARY, type BillingSummary };
+
+const NO_PRO = { priceId: null, productId: null };
 
 /**
  * Computed on the server from billing.subscriptions only. If billing isn't configured or the
@@ -33,8 +36,10 @@ export async function billingSummary(
     ]);
     const e = entitlementFrom(subs, now);
     const s = e.subscription;
+    const plan = e.tier === "premium" ? planOf(e, enabled ? await proIdentity() : NO_PRO) : "free";
     return {
       tier: e.tier,
+      plan,
       state: e.state,
       premiumUntil: e.premiumUntil?.toISOString() ?? null,
       trialEnd: s?.trialEnd?.toISOString() ?? null,

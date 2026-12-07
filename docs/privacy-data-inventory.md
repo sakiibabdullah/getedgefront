@@ -31,8 +31,19 @@ verification rows expire on their own.
 | Table | Data | Why | Kept until |
 |---|---|---|---|
 | `customers` | our user id ↔ Stripe customer id; when the account's one free trial was used | reuse one Stripe customer per account; one trial per account | account deletion |
-| `subscriptions` | Stripe subscription id, status, price id, period end, cancellation and trial dates, latest invoice status, the Stripe event id that last updated it | who is Premium (computed on the server from this mirror only) | account deletion |
+| `subscriptions` | Stripe subscription id, status, price and product ids, period end, cancellation and trial dates, latest invoice status, the Stripe event id that last updated it | who is Premium (computed on the server from this mirror only) | account deletion |
 | `webhook_events` | Stripe event id, type, received/processed times, error text (no personal data) | process each Stripe event once; debugging | not swept yet (see §5) |
+| `renewal_notices` (v3 Phase 17) | subscription id, the renewal date, our user id, when the annual renewal notice was claimed and sent | send each Florida-required renewal notice exactly once | account deletion |
+
+## 1c. Pro + API (v3 Phase 17 part 2, Postgres schema `pro`)
+
+| Table | Data | Why | Kept until |
+|---|---|---|---|
+| `api_keys` | our user id, the key's name (chosen by the user), its first 12 characters, a SHA-256 **hash** of the key (the key itself is never stored), created / last used / revoked times | API access; telling keys apart on the Account page | account deletion (revoked keys are kept for their usage history) |
+| `api_usage` | key id, our user id, UTC day, number of requests | the 50,000-a-month limit and the usage shown on the Account page | account deletion; not swept yet (see §5) |
+| `csv_downloads` | our user id, UTC day, number of CSV downloads | the 50-a-day limit | account deletion; not swept yet (see §5) |
+
+The per-minute API limit uses the `rateLimit` table above, keyed by a SHA-256 hash of the user id.
 
 We **never see or store card numbers** or other card data: Stripe's hosted Checkout and Customer
 Portal collect them. The account page reads the card brand and last 4 digits from Stripe when it

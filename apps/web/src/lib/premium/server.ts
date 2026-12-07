@@ -33,11 +33,20 @@ type Adapter = {
 }; // prettier-ignore
 
 async function userLimit(userId: string, now: number) {
+  return accountLimit("premium", userId, now);
+}
+
+/**
+ * A per-account fixed-window limit stored in Better Auth's `rateLimit` table (so it holds across
+ * restarts and instances). `scope` keeps limits apart: "premium" (site data routes, 120/min) and
+ * "proapi" (Pro + API, v3 Phase 17 part 2).
+ */
+export async function accountLimit(scope: string, userId: string, now: number, max?: number) {
   const adapter = (await getAuth().$context).adapter as unknown as Adapter;
-  const key = `premium:${createHash("sha256").update(userId).digest("hex")}`;
+  const key = `${scope}:${createHash("sha256").update(userId).digest("hex")}`;
   const where = [{ field: "key", value: key }];
   const row = await adapter.findOne<LimitRow>({ model: "rateLimit", where });
-  const step = limitStep(row, now);
+  const step = limitStep(row, now, max);
   if (step.action === "create") {
     await adapter.create({ model: "rateLimit", data: { key, ...step.row } });
   } else if (step.ok) {

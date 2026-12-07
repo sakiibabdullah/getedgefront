@@ -113,6 +113,7 @@ jobs:
       STRIPE_SECRET_KEY: sk_test_ci_fake_placeholder
       STRIPE_PRICE_ID: price_e2e_premium
       STRIPE_PRICE_ID_ANNUAL: price_e2e_premium_annual
+      STRIPE_PRICE_ID_PRO: price_e2e_pro
       STRIPE_WEBHOOK_SECRET: whsec_e2e_secret
       BILLING_TEST_ALLOWLIST: "@example.org" # test accounts only; @example.net checks the gate
       # v2 Phase 10: web → API Premium routes (a CI-only placeholder, the same on both sides).
@@ -169,7 +170,7 @@ jobs:
         env:
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: ${{ github.workspace }}/pw.xml
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/pw.json
-        run: pnpm --filter @edgefront/web exec playwright test e2e/auth.spec.ts e2e/billing.spec.ts e2e/layout.spec.ts e2e/premium.spec.ts e2e/legal.spec.ts --reporter=list,junit,json
+        run: pnpm --filter @edgefront/web exec playwright test e2e/auth.spec.ts e2e/billing.spec.ts e2e/layout.spec.ts e2e/premium.spec.ts e2e/legal.spec.ts e2e/pro-api.spec.ts --reporter=list,junit,json
       - name: Logs as annotations
         if: failure()
         run: |

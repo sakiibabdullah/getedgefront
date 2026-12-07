@@ -1,10 +1,12 @@
 /** Billing types shared by server and browser code (no secrets, no server imports). */
 
-import type { BillingState, Tier } from "./entitlement";
+import type { BillingState, PlanName, Tier } from "./entitlement";
 
 /** What the session (header, pricing CTA) and getViewer know about a user's billing. */
 export interface BillingSummary {
   tier: Tier;
+  /** v3 Phase 17 part 2: "pro" = Pro + API (includes everything in Premium). */
+  plan: PlanName;
   state: BillingState;
   /** ISO: Premium ends then (cancellation scheduled). */
   premiumUntil: string | null;
@@ -20,6 +22,7 @@ export interface BillingSummary {
 
 export const FREE_SUMMARY: BillingSummary = {
   tier: "free",
+  plan: "free",
   state: "free",
   premiumUntil: null,
   trialEnd: null,

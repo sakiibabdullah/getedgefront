@@ -171,6 +171,8 @@ describe("config and safety", () => {
     // v3 Phase 17: the annual price is optional
     expect(billingConfig({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_PRICE_ID: "price_1" })?.annualPriceId).toBeNull();
     expect(billingConfig({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_PRICE_ID: "price_1", STRIPE_PRICE_ID_ANNUAL: "price_y" })?.annualPriceId).toBe("price_y");
+    expect(billingConfig({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_PRICE_ID: "price_1" })?.proPriceId).toBeNull();
+    expect(billingConfig({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_PRICE_ID: "price_1", STRIPE_PRICE_ID_PRO: "price_p" })?.proPriceId).toBe("price_p");
     expect(billingConfig({ STRIPE_SECRET_KEY: "rk_test_x", STRIPE_PRICE_ID: "p", STRIPE_MODE: "test" })?.taxEnabled).toBe(false);
     expect(billingConfig({ STRIPE_SECRET_KEY: "sk_live_x", STRIPE_PRICE_ID: "p", STRIPE_MODE: "live" })?.mode).toBe("live");
     expect(billingConfig({ STRIPE_SECRET_KEY: "rk_live_x", STRIPE_PRICE_ID: "p", STRIPE_MODE: "live" })?.mode).toBe("live");

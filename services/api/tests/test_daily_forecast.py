@@ -200,3 +200,23 @@ def test_status_lists_new_sources(loaded: Engine) -> None:
 def test_unknown_station_404(loaded: Engine) -> None:
     assert client(loaded).get("/api/v1/stations/KZZZ/daily-summaries").status_code == 404
     assert client(loaded).get("/api/v1/stations/KZZZ/forecast").status_code == 404
+
+
+def test_daily_history_newest_first_for_pro_and_csv(loaded: Engine) -> None:
+    """v3 Phase 17 part 2: the internal CLI/DSM history (1-90 days), the same rows as the page."""
+    cfg = Settings(_env_file=None, app_env="test", internal_api_token="t" * 32)
+    c = TestClient(create_app(loaded, now=lambda: NOW, settings=cfg))
+    url = "/api/v1/internal/stations/KDFW/daily-history"
+    assert c.get(url).status_code == 403
+    h = {"X-Internal-Token": "t" * 32}
+    assert c.get(f"{url}?days=91", headers=h).status_code == 422
+    body = c.get(f"{url}?days=3", headers=h).json()
+    assert (body["days"], body["start"], body["end"]) == (3, "2026-11-22", "2026-11-24")
+    assert [(r["product"], r["covers"]["date"], r["day"]) for r in body["rows"]] == [
+        ("CLI", "2026-11-24", "today"), ("DSM", "2026-11-24", "today"),
+        ("CLI", "2026-11-23", "yesterday"), ("DSM", "2026-11-23", "yesterday"),
+        ("CLI", "2026-11-22", "earlier"), ("DSM", "2026-11-22", "earlier"),
+    ]  # fmt: skip
+    page = rows(c.get("/api/v1/stations/KDFW/daily-summaries").json())
+    assert body["rows"][2] == page[("CLI", "yesterday")]
+    assert body["rows"][4]["reason"] == "No CLI was received for this day."

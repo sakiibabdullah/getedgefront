@@ -2,7 +2,9 @@
 
 - Better Auth's tables (v2 Phase 7, migration 0007), schema `auth`;
 - the Stripe billing mirror (v2 Phase 8, migration 0008), schema `billing`, and its renewal
-  notices (v3 Phase 17, migration 0019).
+  notices (v3 Phase 17, migration 0019);
+- Pro + API keys, usage and CSV download counts (v3 Phase 17 part 2, migration 0020), schema
+  `pro`.
 
 Alembic creates them, but they have no models, so model/migration comparisons skip them. On
 Postgres they live in their own schemas; on SQLite (local only) in the main database.
@@ -20,16 +22,19 @@ AUTH_INDEXES = frozenset(
 BILLING_SCHEMA = "billing"
 BILLING_TABLES = frozenset({"customers", "subscriptions", "webhook_events", "renewal_notices"})
 BILLING_INDEXES = frozenset({"subscriptions_user_id_idx"})
+PRO_SCHEMA = "pro"
+PRO_TABLES = frozenset({"api_keys", "api_usage", "csv_downloads"})
+PRO_INDEXES = frozenset({"api_keys_user_id_idx", "api_usage_user_day_idx"})
 
-WEB_SCHEMAS = frozenset({AUTH_SCHEMA, BILLING_SCHEMA})
-WEB_TABLES = AUTH_TABLES | BILLING_TABLES
-WEB_INDEXES = AUTH_INDEXES | BILLING_INDEXES
+WEB_SCHEMAS = frozenset({AUTH_SCHEMA, BILLING_SCHEMA, PRO_SCHEMA})
+WEB_TABLES = AUTH_TABLES | BILLING_TABLES | PRO_TABLES
+WEB_INDEXES = AUTH_INDEXES | BILLING_INDEXES | PRO_INDEXES
 
 
 def is_auth_object(
     obj: Any, name: str | None, type_: str, reflected: bool, compare_to: Any
 ) -> bool:
-    """True for the web app's tables and indexes (auth and billing)."""
+    """True for the web app's tables and indexes (auth, billing and pro)."""
     if type_ == "table":
         return getattr(obj, "schema", None) in WEB_SCHEMAS or name in WEB_TABLES
     if type_ == "index":

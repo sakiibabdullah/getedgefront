@@ -26,6 +26,7 @@ export function sqlRenewalStore(): Pick<
           id: r.stripe_subscription_id,
           status: r.status,
           priceId: r.price_id,
+          productId: r.product_id ?? null,
           currentPeriodEnd: toDate(r.current_period_end),
           cancelAtPeriodEnd: toBool(r.cancel_at_period_end),
           cancelAt: toDate(r.cancel_at),

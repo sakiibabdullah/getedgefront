@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from edgefront_api import climate_api, forecast_api, nearby_api, precip_api, services
+from edgefront_api import climate_api, daily, forecast_api, nearby_api, precip_api, services
 from edgefront_api import schemas as s
 from edgefront_core.climate import climate_date, climate_day_bounds, effective_reports
 from edgefront_core.hf_store import SOURCE as HF_SOURCE
@@ -188,6 +188,12 @@ def hf_series(
 ) -> s.HfSeriesResponse:
     if hours not in (6, 24):
         raise HTTPException(422, "hours must be 6 or 24")
+    return _hf_series(session, st, now, cfg, hours)
+
+
+def _hf_series(
+    session: Session, st: Station, now: datetime, cfg: Settings, hours: int
+) -> s.HfSeriesResponse:
     rows = session.scalars(
         select(HfObservation)
         .where(
@@ -206,6 +212,45 @@ def hf_series(
         source=_source(session),
         readings=[reading_out(r, st, now) for r in rows],
     )
+
+
+# v3 Phase 17 part 2: the Pro + API's history windows (5-minute data is kept 7 days, METARs 400).
+PRO_MAX_HOURS = 168
+
+
+@premium_router.get("/stations/{station_id}/hf-history", response_model=s.HfSeriesResponse)
+def hf_history(
+    session: SessionDep,
+    st: StationDep,
+    now: NowDep,
+    cfg: CfgDep,
+    hours: Annotated[int, Query(ge=1, le=PRO_MAX_HOURS)] = 24,
+) -> s.HfSeriesResponse:
+    """5-minute readings, any window up to 7 days (Pro + API)."""
+    return _hf_series(session, st, now, cfg, hours)
+
+
+@premium_router.get("/stations/{station_id}/metars-history", response_model=s.MetarsResponse)
+def metars_history(
+    session: SessionDep,
+    st: StationDep,
+    now: NowDep,
+    cfg: CfgDep,
+    hours: Annotated[int, Query(ge=1, le=PRO_MAX_HOURS)] = 24,
+) -> s.MetarsResponse:
+    """METAR reports, any window up to 7 days (Pro + API; the public route stops at 48 h)."""
+    return services.metars(session, st, now, cfg, hours)
+
+
+@premium_router.get("/stations/{station_id}/daily-history", response_model=s.DailyHistoryResponse)
+def daily_history(
+    session: SessionDep,
+    st: StationDep,
+    now: NowDep,
+    days: Annotated[int, Query(ge=1, le=daily.HISTORY_MAX_DAYS)] = 30,
+) -> s.DailyHistoryResponse:
+    """CLI and DSM per climate day, up to 90 days (Pro + API, CSV)."""
+    return daily.daily_history(session, st, now, days)
 
 
 @premium_router.get("/stations/{station_id}/hf-current", response_model=s.HfCurrentResponse)

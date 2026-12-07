@@ -6,7 +6,8 @@
 //   options: [--webhook-url https://getedgefront.com/api/stripe/webhook]
 //            [--site https://getedgefront.com] [--tax-code txcd_10000000]
 //
-// Creates or checks: product + prices ($20 USD monthly, $200 USD yearly, tax-exclusive), Customer Portal
+// Creates or checks: products + prices (Premium $20 USD monthly and $200 USD yearly; Pro + API $49
+// USD monthly; tax-exclusive), Customer Portal
 // configuration, webhook endpoint, the Managed Payments payment-method configurations (cards,
 // Apple Pay, Google Pay and Link only), and reports the account's public details.
 // Prints only IDs and settings, never a secret: the webhook signing secret is revealed in the
@@ -21,6 +22,9 @@ const LOOKUP_KEY = "edgefront_premium_monthly_usd";
 const AMOUNT = 2000; // $20.00 a month; change the price in Stripe, not here (see the doc)
 const LOOKUP_KEY_ANNUAL = "edgefront_premium_annual_usd";
 const AMOUNT_ANNUAL = 20000; // $200.00 a year (owner Q43, v3 Phase 17)
+const PRO_PRODUCT_KEY = "edgefront_pro_api";
+const LOOKUP_KEY_PRO = "edgefront_pro_api_monthly_usd";
+const AMOUNT_PRO = 4900; // $49.00 a month, no trial, monthly only (owner, v3 Phase 17 part 2)
 const EVENTS = [
   "checkout.session.completed",
   "customer.subscription.created",
@@ -63,30 +67,44 @@ const reg = JSON.parse(
 const outside = reg.stations.filter((s) => s.fiveMinute === false).map((s) => s.id);
 const PRODUCT_DESCRIPTION = `5-minute ASOS data for ${reg.stations.length - outside.length} of ${reg.stations.length} settlement stations${outside.length ? ` (not ${outside.join(" or ")})` : ""} and a live map of all ${reg.stations.length}.`;
 const products = await stripe.products.list({ limit: 100, active: true });
-let product = products.data.find((p) => p.metadata?.edgefront_key === PRODUCT_KEY);
-if (product) {
-  const code = typeof product.tax_code === "string" ? product.tax_code : product.tax_code?.id;
-  if (code !== TAX_CODE) {
-    product = await stripe.products.update(product.id, { tax_code: TAX_CODE });
-    console.log(`✓ product ${product.id} "${product.name}" exists; tax code set to ${TAX_CODE}`);
-  } else console.log(`✓ product ${product.id} "${product.name}" exists (tax code ${code})`);
-  if (product.description !== PRODUCT_DESCRIPTION) {
-    product = await stripe.products.update(product.id, { description: PRODUCT_DESCRIPTION });
-    console.log(`✓ product description updated: ${PRODUCT_DESCRIPTION}`);
+async function ensureProduct({ key, name, description }) {
+  let found = products.data.find((p) => p.metadata?.edgefront_key === key);
+  if (found) {
+    const code = typeof found.tax_code === "string" ? found.tax_code : found.tax_code?.id;
+    if (code !== TAX_CODE) {
+      found = await stripe.products.update(found.id, { tax_code: TAX_CODE });
+      console.log(`✓ product ${found.id} "${found.name}" exists; tax code set to ${TAX_CODE}`);
+    } else console.log(`✓ product ${found.id} "${found.name}" exists (tax code ${code})`);
+    if (found.description !== description) {
+      found = await stripe.products.update(found.id, { description });
+      console.log(`✓ product description updated: ${description}`);
+    }
+    return found;
   }
-} else {
-  product = await stripe.products.create({
-    name: "EdgeFront Premium",
-    description: PRODUCT_DESCRIPTION,
+  const created = await stripe.products.create({
+    name,
+    description,
     tax_code: TAX_CODE,
-    metadata: { edgefront_key: PRODUCT_KEY },
+    metadata: { edgefront_key: key },
   });
-  console.log(`+ created product ${product.id} (tax code ${TAX_CODE})`);
+  console.log(`+ created product ${created.id} "${name}" (tax code ${TAX_CODE})`);
+  return created;
 }
+const product = await ensureProduct({
+  key: PRODUCT_KEY,
+  name: "EdgeFront Premium",
+  description: PRODUCT_DESCRIPTION,
+});
+// v3 Phase 17 part 2: its own product, so the portal can offer switching between the two.
+const proProduct = await ensureProduct({
+  key: PRO_PRODUCT_KEY,
+  name: "EdgeFront Pro + API",
+  description: `Everything in Premium, plus a read-only JSON API: up to 3 keys, 60 requests a minute and 50,000 a month.`,
+});
 
 // 2. Prices (found by lookup key; the amounts shown on the site are read from them): Premium
 // monthly ($20) and, from v3 Phase 17, annual ($200/yr).
-async function ensurePrice({ lookupKey, amount, interval, nickname }) {
+async function ensurePrice({ lookupKey, amount, interval, nickname, product }) {
   const found = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
   let price = found.data[0];
   if (price) {
@@ -119,6 +137,7 @@ const price = await ensurePrice({
   amount: AMOUNT,
   interval: "month",
   nickname: "Premium monthly (USD)",
+  product,
 });
 out.push(`STRIPE_PRICE_ID=${price.id}`);
 const annual = await ensurePrice({
@@ -126,10 +145,26 @@ const annual = await ensurePrice({
   amount: AMOUNT_ANNUAL,
   interval: "year",
   nickname: "Premium annual (USD)",
+  product,
 });
 out.push(`STRIPE_PRICE_ID_ANNUAL=${annual.id}`);
+const pro = await ensurePrice({
+  lookupKey: LOOKUP_KEY_PRO,
+  amount: AMOUNT_PRO,
+  interval: "month",
+  nickname: "Pro + API monthly (USD)",
+  product: proProduct,
+});
+out.push(`STRIPE_PRICE_ID_PRO=${pro.id}`);
 
-// 3. Customer Portal: update card, invoices, cancel at period end; no plan or quantity changes
+// 3. Customer Portal: update card, invoices, cancel at period end, and (v3 Phase 17 part 2) switch
+// between Premium monthly, Premium annual and Pro + API. Owner's rules: monthly → annual and
+// Premium → Pro apply at once, charged now with a prorated credit for the unused time;
+// annual → monthly waits for the renewal (no refund). Stripe's portal can only delay changes by
+// two conditions, and "decreasing_item_amount" would also delay monthly → annual ($200/yr is
+// cheaper than 12 × $20), so only "shortening_interval" is set. Known gaps (docs/phase17-plan.md):
+// Pro → Premium monthly applies at once (the credit goes to the customer's Stripe balance, never
+// back to the card), and Premium annual → Pro waits for the annual renewal.
 const portalFeatures = {
   customer_update: { enabled: false }, // the email is the account's; changed in EdgeFront only
   invoice_history: { enabled: true },
@@ -140,11 +175,20 @@ const portalFeatures = {
     proration_behavior: "none",
     cancellation_reason: { enabled: false }, // owner: no "why are you cancelling?" question
   },
-  subscription_update: { enabled: false }, // no plan switching, no quantity changes
+  subscription_update: {
+    enabled: true,
+    default_allowed_updates: ["price"], // never quantity or promotion codes
+    products: [
+      { product: product.id, prices: [price.id, annual.id] },
+      { product: proProduct.id, prices: [pro.id] },
+    ],
+    proration_behavior: "always_invoice",
+    schedule_at_period_end: { conditions: [{ type: "shortening_interval" }] },
+  },
 };
 const portalBody = {
   business_profile: {
-    headline: "EdgeFront: manage your Premium subscription",
+    headline: "EdgeFront: manage your subscription",
     privacy_policy_url: `${site}/privacy`,
     terms_of_service_url: `${site}/terms`,
   },

@@ -80,6 +80,7 @@ test values somewhere private (or keep them in your `.env`), for the rollback in
 | `STRIPE_WEBHOOK_SECRET` | the live webhook's signing secret (step 4) |
 | `STRIPE_PRICE_ID` | printed by the script |
 | `STRIPE_PRICE_ID_ANNUAL` | printed by the script (v3 Phase 17) |
+| `STRIPE_PRICE_ID_PRO` | printed by the script (v3 Phase 17 part 2) |
 | `STRIPE_PORTAL_CONFIGURATION_ID` | printed by the script |
 | `STRIPE_MODE` | `live` |
 

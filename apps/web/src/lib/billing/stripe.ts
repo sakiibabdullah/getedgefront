@@ -16,6 +16,8 @@ export interface BillingConfig {
   priceId: string;
   /** v3 Phase 17: the annual Premium price ($200/yr), when configured. */
   annualPriceId: string | null;
+  /** Pro + API, $49/month (v3 Phase 17 part 2); null = not offered. */
+  proPriceId: string | null;
   taxEnabled: boolean;
   /** Stripe Managed Payments: Stripe (Link) is the merchant of record and handles tax. On. */
   managedPayments: boolean;
@@ -41,6 +43,7 @@ export function billingConfig(
     webhookSecret: env.STRIPE_WEBHOOK_SECRET ?? "",
     priceId,
     annualPriceId: env.STRIPE_PRICE_ID_ANNUAL || null,
+    proPriceId: env.STRIPE_PRICE_ID_PRO || null,
     taxEnabled: env.STRIPE_TAX_ENABLED === "true",
     // Owner decision (2026-11-27): Stripe/Link is the merchant of record. "false" opts out.
     managedPayments: env.STRIPE_MANAGED_PAYMENTS !== "false",
