@@ -35,6 +35,7 @@ import { useNow } from "@/lib/hooks";
 import { UpstreamDown } from "../states";
 import { MapSkeletonFill } from "./MapSkeleton";
 import { NearbyLayer } from "./nearbyLayer";
+import { RadarLayer, type RadarStatus } from "./radarLayer";
 
 /**
  * The live station map for Premium members (v2 Phase 10 B5). MapLibre with OpenFreeMap; if the
@@ -96,6 +97,9 @@ export function LiveMap() {
   const [ready, setReady] = useState(false);
   const [nearbyOn, setNearbyOn] = useState(true);
   const nearbyLayer = useRef<NearbyLayer | null>(null);
+  const [radarOn, setRadarOn] = useState(false);
+  const [radar, setRadar] = useState<RadarStatus>({ state: "off", time: null });
+  const radarLayer = useRef<RadarLayer | null>(null);
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const mlRef = useRef<typeof import("maplibre-gl") | null>(null);
@@ -159,7 +163,11 @@ export function LiveMap() {
         settled = true;
         if (timer) clearTimeout(timer);
       });
-      map.on("error", () => toFallback()); // style, tile or glyph request failed
+      // style, tile or glyph request failed; our own overlays ("ef-…", e.g. radar) never do this
+      map.on("error", (e: object) => {
+        if ((e as { sourceId?: string }).sourceId?.startsWith("ef-")) return;
+        toFallback();
+      });
       map.on("load", () => setReady(true));
       // Phones: the compact attribution starts collapsed (its (i) button opens it, by touch or
       // keyboard) so it doesn't cover the markers; on wider screens it is always shown in full.
@@ -180,6 +188,8 @@ export function LiveMap() {
       if (timer) clearTimeout(timer);
       nearbyLayer.current?.destroy();
       nearbyLayer.current = null;
+      radarLayer.current?.destroy();
+      radarLayer.current = null;
       placed.forEach((m) => m.remove());
       placed.clear();
       clusterMarkers.current.forEach((m) => m.remove());
@@ -287,6 +297,14 @@ export function LiveMap() {
     nearbyLayer.current.set({ enabled: nearbyOn, selected, change: metric === "change" });
   }, [ready, nearbyOn, selected, metric]);
 
+  // ---- radar layer (v3 Phase 15): one NOAA picture of the current view
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    if (!radarLayer.current) radarLayer.current = new RadarLayer(map, setRadar);
+    radarLayer.current.set(radarOn);
+  }, [ready, radarOn]);
+
   const select = useCallback((id: string | null) => {
     setSelected(id);
     const map = mapRef.current;
@@ -351,7 +369,7 @@ export function LiveMap() {
             items={[["now", "Now"], ["high", "High so far"], ["low", "Low so far"], ["change", "30-min change"]]} />
           <Seg label="Venue" value={venue} onChange={(v) => { setVenue(v); setSelected(null); }}
             items={[["all", "All"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"], ["robinhood", "Robinhood"]]} />
-          <LayersMenu nearby={nearbyOn} onNearby={setNearbyOn} />
+          <LayersMenu nearby={nearbyOn} onNearby={setNearbyOn} radar={radarOn} onRadar={setRadarOn} />
         </div>
       </div>
 
@@ -366,6 +384,18 @@ export function LiveMap() {
             ) : null}
             {sel ? <Panel st={sel} metric={metric} now={now} onClose={closePanel} nearby={nbRows} notice={nearbyOn && nb.data?.station_id === sel.station_id ? nb.data.notice : null} /> : null}
           </div>
+          {radar.state !== "off" ? (
+            <p data-testid="radar-caption" data-state={radar.state} className="text-[11.5px] text-text-2">
+              <span className="font-semibold text-ink">Radar (rain)</span>: a picture of rain, not an official measurement · NOAA nowCOAST, NEXRAD base reflectivity mosaic (lower 48 states)
+              {radar.state === "error" ? (
+                <span className="font-semibold text-[#8A4100]"> · not available right now; retrying</span>
+              ) : radar.time ? (
+                ` · ${formatZulu(radar.time)}`
+              ) : (
+                " · loading"
+              )}
+            </p>
+          ) : null}
           {metric === "change" ? (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-text-2" data-testid="map-legend" data-metric="change">
               <span className="font-semibold">°F in 30 min</span>
@@ -612,10 +642,11 @@ function nearbyValue(r: NearbyStation, metric: Metric): string {
   return `${r.latest.temp.f_rounded}°`;
 }
 
-const SOON = ["Radar", "Fronts", "Clouds", "Buoys"];
+const SOON = ["Fronts", "Clouds (satellite)", "Buoys & coast"];
 
 /** "Layers": a disclosure with switches; only Nearby stations works today (v3 Phase 12 F). */
-function LayersMenu({ nearby, onNearby }: { nearby: boolean; onNearby: (on: boolean) => void }) {
+function LayersMenu({ nearby, onNearby, radar, onRadar }: { nearby: boolean; onNearby: (on: boolean) => void; radar: boolean; onRadar: (on: boolean) => void }) {
+  const on = [nearby, radar].filter(Boolean).length;
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -641,7 +672,7 @@ function LayersMenu({ nearby, onNearby }: { nearby: boolean; onNearby: (on: bool
     <div ref={box} className="relative">
       <button ref={btn} type="button" aria-expanded={open} aria-controls="map-layers" onClick={() => setOpen((o) => !o)}
         className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[9px] border border-border bg-surface px-3 text-[13px] font-medium text-ink hover:border-brand/50 focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:outline-none">
-        Layers <span aria-hidden>▾</span>
+        Layers{on ? <span className="rounded-full bg-brand-tint px-1.5 text-[11px] font-semibold text-brand-hover">{on} on</span> : null} <span aria-hidden>▾</span>
       </button>
       {open ? (
         <div id="map-layers" role="group" aria-label="Map layers" data-testid="map-layers"
@@ -649,6 +680,10 @@ function LayersMenu({ nearby, onNearby }: { nearby: boolean; onNearby: (on: bool
           <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[7px] px-2 text-[13px] hover:bg-[#F1F4F1] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/50">
             <input type="checkbox" role="switch" checked={nearby} onChange={(e) => onNearby(e.target.checked)} className="size-4 accent-[#0A6E69]" />
             Nearby stations
+          </label>
+          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[7px] px-2 text-[13px] hover:bg-[#F1F4F1] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/50">
+            <input type="checkbox" role="switch" checked={radar} onChange={(e) => onRadar(e.target.checked)} className="size-4 accent-[#0A6E69]" />
+            Radar (rain)
           </label>
           {SOON.map((n) => (
             <label key={n} className="flex min-h-9 items-center gap-2.5 rounded-[7px] px-2 text-[13px] text-muted-2">

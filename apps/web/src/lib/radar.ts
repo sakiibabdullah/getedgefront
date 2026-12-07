@@ -83,3 +83,38 @@ export function validFrameTime(raw: string | null, now: number): number | null {
   const t = Date.parse(raw);
   return Number.isFinite(t) && t <= now + 60_000 && t >= now - 3 * 3600_000 ? t : null;
 }
+
+// ---------------------------------------------------------------- live map layer (v3 Phase 15)
+
+/** The map's view, from `?bbox=W,S,E,N&w=&h=` (degrees; image size in px), or null if invalid.
+ * Limits: inside Web Mercator's latitudes, W < E, S < N, at most 2048 px a side. */
+export function parseMapView(q: URLSearchParams): { box: [number, number, number, number]; w: number; h: number } | null {
+  const parts = (q.get("bbox") ?? "").split(",").map(Number);
+  const w = Number(q.get("w"));
+  const h = Number(q.get("h"));
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return null;
+  const [W, S, E, N] = parts as [number, number, number, number];
+  if (!(W < E && S < N && W >= -360 && E <= 360 && S >= -85 && N <= 85)) return null;
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 64 || h < 64 || w > 2048 || h > 2048) return null;
+  return { box: [W, S, E, N], w, h };
+} // prettier-ignore
+
+/** Degrees → Web Mercator metres (EPSG:3857), so the PNG lines up with the map's projection. */
+export function toMercator(lon: number, lat: number): [number, number] {
+  const R = 6378137;
+  const x = (lon * Math.PI * R) / 180;
+  const y = R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  return [Math.round(x * 10) / 10 || 0, Math.round(y * 10) / 10 || 0]; // never -0
+}
+
+/** NOAA WMS GetMap for the map's view at one radar time (EPSG:3857, transparent PNG). */
+export function mapViewUrl(box: [number, number, number, number], w: number, h: number, time: number): string {
+  const [x0, y0] = toMercator(box[0], box[1]);
+  const [x1, y1] = toMercator(box[2], box[3]);
+  const q = new URLSearchParams({
+    service: "WMS", version: "1.1.1", request: "GetMap", layers: RADAR_LAYER, styles: "",
+    srs: "EPSG:3857", bbox: [x0, y0, x1, y1].join(","), width: String(w), height: String(h),
+    format: "image/png", transparent: "true", time: new Date(time).toISOString(),
+  });
+  return `${RADAR_WMS}?${q.toString()}`;
+} // prettier-ignore

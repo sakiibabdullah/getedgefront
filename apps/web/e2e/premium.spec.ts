@@ -40,6 +40,9 @@ const PREMIUM_ROUTES = [
   "/api/premium/stations/KDFW/forecast/evolution",
   // v3 Phase 15
   "/api/premium/stations/KDFW/precip",
+  // v3 Phase 15 live map: the radar layer (newest time, and the picture of a view)
+  "/api/premium/map/radar",
+  `/api/premium/map/radar/image?bbox=-100,30,-95,35&w=400&h=300&t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
   // v3 Phase 15 page: the radar loop (frame times, and one frame from 10 minutes ago)
   "/api/premium/stations/KDFW/radar",
   `/api/premium/stations/KDFW/radar/frame?t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
@@ -620,7 +623,8 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
     await page.keyboard.press("Enter");
     const menu = page.getByTestId("map-layers");
     await expect(menu.getByRole("switch", { name: "Nearby stations" })).toBeChecked();
-    for (const n of ["Radar", "Fronts", "Clouds", "Buoys"]) await expect(menu.getByRole("switch", { name: `${n} Coming soon` })).toBeDisabled();
+    await expect(menu.getByRole("switch", { name: "Radar (rain)" })).not.toBeChecked();
+    for (const n of ["Fronts", "Clouds (satellite)", "Buoys & coast"]) await expect(menu.getByRole("switch", { name: `${n} Coming soon` })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(layers).toBeFocused();
@@ -652,6 +656,33 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
     await page.getByTestId("map-layers").getByRole("switch", { name: "Nearby stations" }).uncheck();
     await expect(page.getByTestId("nearby-marker-KDTO")).toHaveCount(0);
     await axe(page, "map nearby");
+  }); // prettier-ignore
+
+  test("radar layer: one NOAA picture of the view, captioned, off again", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await blockOpenFreeMap(page);
+    const urls = recordRequests(page);
+    await page.goto("/map");
+    await expect(page.getByTestId("map-list").getByRole("button")).toHaveCount(28, { timeout: 15_000 });
+    const layers = page.getByRole("button", { name: /Layers/ });
+    await layers.click();
+    await page.getByTestId("map-layers").getByRole("switch", { name: "Radar (rain)" }).check();
+    await expect(layers).toContainText("2 on");
+    await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-radar", "on");
+    const caption = page.getByTestId("radar-caption");
+    await expect(caption).toContainText("Radar (rain): a picture of rain, not an official measurement · NOAA nowCOAST");
+    // NOAA reachable: the picture loads and the caption shows its time; otherwise it says so
+    await expect(caption).toHaveAttribute("data-state", /^(ok|error)$/, { timeout: 20_000 });
+    if ((await caption.getAttribute("data-state")) === "ok") await expect(caption).toContainText(/ · \d{2}:\d{2}Z$/);
+    await expect.poll(() => urls.map((u) => decodeURIComponent(u)).filter((u) => /\/api\/premium\/map\/radar\/image\?bbox=-?[\d.]+,-?[\d.]+,-?[\d.]+,-?[\d.]+&w=\d+&h=\d+&t=\d{4}-/.test(u)).length).toBeGreaterThan(0);
+    // moving the map asks for the new view once it stops
+    const before = urls.filter((u) => u.includes("/map/radar/image")).length;
+    await jump(page, -97.04, 32.9, 6);
+    await expect.poll(() => urls.filter((u) => u.includes("/map/radar/image")).length).toBeGreaterThan(before);
+    await page.getByTestId("map-layers").getByRole("switch", { name: "Radar (rain)" }).uncheck();
+    await expect(caption).toHaveCount(0);
+    await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-radar", "off");
+    await axe(page, "map radar");
   }); // prettier-ignore
 });
 
