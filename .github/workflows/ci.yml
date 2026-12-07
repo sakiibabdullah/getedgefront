@@ -117,6 +117,8 @@ jobs:
       BILLING_TEST_ALLOWLIST: "@example.org" # test accounts only; @example.net checks the gate
       # v2 Phase 10: web → API Premium routes (a CI-only placeholder, the same on both sides).
       INTERNAL_API_TOKEN: ci-only-internal-token-not-used-anywhere-else
+      # v3 Phase 17: worker → web renewal notices (a CI-only placeholder).
+      CRON_SECRET: ci-only-cron-secret-not-used-anywhere-else-0123
       ALLOW_LEGAL_PLACEHOLDERS: "1" # tests only; the legal and docker jobs enforce the check
     steps:
       - uses: actions/checkout@v4

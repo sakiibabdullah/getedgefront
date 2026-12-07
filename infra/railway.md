@@ -145,6 +145,8 @@ reference variable: type it literally, do not paste the URL.
 | `LDM_API_BASE_URL` | `https://ldm.getedgefront.com` (v2 Phase 9) | |
 | `MADIS_API_TOKEN` | the madis-api token ([ldm/README.md](ldm/README.md) step 4) | 🔒 |
 | `HF_INGEST_ENABLED` | `false` until the Phase 9 merge is deployed, then `true` | |
+| `WEB_URL` | `https://getedgefront.com` (v3 Phase 17: the daily annual renewal-notice call) | |
+| `CRON_SECRET` | 32+ random characters, the **same value on web** | 🔒 |
 
 **web**
 
@@ -165,6 +167,7 @@ use it on every request: if web and api disagree, Premium data fails with 502 (l
 "internal API refused the token"). Optional on **web**: `NEXT_PUBLIC_MAP_STYLE_URL` (map style;
 default OpenFreeMap Positron; built in, so a change needs a redeploy).
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_ANNUAL`, `STRIPE_PORTAL_CONFIGURATION_ID`, `STRIPE_MANAGED_PAYMENTS`, `BILLING_TEST_ALLOWLIST` (web, v2 billing, **test mode**) | see [stripe-setup.md](stripe-setup.md) step 8 | 🔒 (key and webhook secret) |
+| `CRON_SECRET` (web, v3 Phase 17) | the same value as on **worker**: the worker's daily call to `/api/internal/renewal-notices` must send it. Unset or different: the call gets 401, no annual renewal notices go out, and the worker emails `ALERT_EMAIL` | 🔒 |
 
 **backup**
 

@@ -1,4 +1,4 @@
-// Checks that the billing tables Alembic created (migration 0008) have exactly the columns the
+// Checks that the billing tables Alembic created (migrations 0008, 0019) have exactly the columns the
 // web app's code uses (src/lib/billing/db.ts, BillingTables). Run in CI on Postgres:
 //   DATABASE_URL=... node scripts/billing-schema-check.mjs
 // Exits 1 on any missing or unexpected column.
@@ -10,6 +10,8 @@ const EXPECTED = {
     "ended_at", "latest_invoice_status", "updated_from_event_id", "updated_at",
   ],
   webhook_events: ["stripe_event_id", "type", "received_at", "processed_at", "error"],
+  // v3 Phase 17 (migration 0019): one annual renewal notice per subscription and period
+  renewal_notices: ["stripe_subscription_id", "period_end", "user_id", "claimed_at", "sent_at"],
 }; // prettier-ignore
 
 const url = process.env.DATABASE_URL ?? "";
@@ -50,4 +52,4 @@ if (problems.length) {
   console.error("Billing schema drift:\n" + problems.join("\n"));
   process.exit(1);
 }
-console.log("billing schema matches the web app (3 tables)");
+console.log(`billing schema matches the web app (${Object.keys(EXPECTED).length} tables)`);

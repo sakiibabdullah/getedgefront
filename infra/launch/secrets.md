@@ -1,11 +1,12 @@
 # Production secrets: check and rotate (owner guide)
 
-The three secrets that matter most:
+The secrets that matter most:
 
 | Variable | Where (Railway) | What it protects | Effect of rotating it |
 |---|---|---|---|
 | `BETTER_AUTH_SECRET` | web | signs session cookies and sign-in tokens | **Everyone is signed out** (must sign in again). Open email links (verify, reset) stop working; people request new ones. Subscriptions are not affected. |
 | `INTERNAL_API_TOKEN` | web **and** api (same value) | the web → API Premium routes | Premium data shows "not available" for the minute between the two services restarting. Nobody is signed out. |
+| `CRON_SECRET` (v3 Phase 17) | web **and** worker (same value) | the worker → web daily annual renewal-notice call | None if both change before 14:00 UTC; a mismatch makes that day's run fail with 401 (the worker emails `ALERT_EMAIL`) and the next day's run catches up. |
 | `MADIS_API_TOKEN` | worker, and the LDM server | the worker → LDM file API | 5-minute data pauses until both sides have the new value. |
 
 ## What was checked from here (2026-11-29)
@@ -42,6 +43,8 @@ It prints a 64-character random value. Copy it straight into Railway; don't save
   user is signed out once.
 - **INTERNAL_API_TOKEN:** generate one value; set it on **api** and **web** (Raw Editor on each),
   deploy both. A minute of "Premium data not available" in between is expected.
+- **CRON_SECRET:** generate one value; set it on **web** and **worker** (Raw Editor on each),
+  deploy both.
 - **MADIS_API_TOKEN:** generate one value. On the LDM server
   (`ssh root@143.110.213.207`), put it where the LDM API reads its token (the same place it was set
   up in Phase 9: the API service's environment file), then restart the API service. Then

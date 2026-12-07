@@ -61,7 +61,11 @@ export async function accountBilling(
     failedAt: null,
     nextAttempt: null,
   };
-  if (enabled) out.price = subPrice ? await stripePrice(subPrice) : await premiumPrice();
+  if (enabled) {
+    out.price = subPrice
+      ? await stripePrice(subPrice, Date.now(), { activeOnly: false })
+      : await premiumPrice();
+  }
   const sub = entitlement.subscription;
   if (!enabled || !sub || entitlement.tier !== "premium") return out;
   try {
