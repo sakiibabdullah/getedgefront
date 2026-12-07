@@ -33,13 +33,16 @@ const PREMIUM_ROUTES = [
   // v3 Phase 13
   "/api/premium/stations/KDFW/climate",
   "/api/premium/stations/KDFW/climate?range=12m",
-  // v3 Phase 14 (data only)
+  // v3 Phase 14
   "/api/premium/stations/KDFW/forecast/ranges",
   "/api/premium/stations/KDFW/forecast/accuracy",
   "/api/premium/stations/KDFW/forecast/rise",
   "/api/premium/stations/KDFW/forecast/evolution",
-  // v3 Phase 15 (data only)
+  // v3 Phase 15
   "/api/premium/stations/KDFW/precip",
+  // v3 Phase 15 page: the radar loop (frame times, and one frame from 10 minutes ago)
+  "/api/premium/stations/KDFW/radar",
+  `/api/premium/stations/KDFW/radar/frame?t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
 ];
 
 /** Strings that only appear in 5-minute data (never in the free METAR rendering). */
@@ -740,5 +743,80 @@ test.describe("Climate page (v3 Phase 13)", () => {
   test("unknown station: 404", async ({ page }) => {
     const res = await page.goto("/station/KZZZ/climate");
     expect(res?.status()).toBe(404);
+  });
+});
+
+test.describe("Forecasts, rain and snow on the station page (v3 Phase 14/15)", () => {
+  for (const state of ["signed-out", "free"] as const) {
+    test(`${state}: locked teasers, the rain-market station, no Premium requests`, async ({ page }, info) => {
+      if (state === "free") await userIn(page, info, "free");
+      const urls = recordRequests(page);
+      await page.goto("/station/KDFW");
+      const fc = page.getByTestId("forecast-sections");
+      await fc.scrollIntoViewIfNeeded();
+      await expect(fc.getByRole("heading", { level: 2, name: "Forecasts" })).toBeVisible();
+      await expect(page.getByTestId("fc-ranges-locked")).toContainText("Forecast ranges are Premium");
+      await expect(page.getByTestId("fc-accuracy-locked")).toContainText("Which model has been closest at this station");
+      await expect(page.getByTestId("fc-ranges")).toHaveCount(0);
+      const rain = page.getByTestId("rain-section");
+      await rain.scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("rain-market")).toContainText("Kalshi uses KDFW (Dallas/Fort Worth)");
+      await expect(page.getByTestId("rain-market")).not.toContainText("our reading");
+      await expect(page.getByTestId("rain-trace-note")).toContainText('counts as 0.00 in in totals');
+      await expect(page.getByTestId("rain-days-locked")).toContainText("Rain tracking is Premium");
+      await expect(page.getByTestId("radar-locked")).toContainText("Radar is Premium");
+      await expect(page.getByTestId("rain-snow-locked")).toContainText("Snowfall and depth from the daily climate reports.");
+      await expect(page.getByTestId("rain-cards")).toHaveCount(0);
+      expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+      await axe(page, `forecast and rain ${state}`);
+    }); // prettier-ignore
+  }
+
+  test("Premium: the four forecast cards and the rain cards, each with its text, and the radar", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    const urls = recordRequests(page);
+    await page.goto("/station/KDFW");
+    const ranges = page.getByTestId("fc-ranges");
+    await ranges.scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("fc-ranges-note")).toContainText("not the midnight-to-midnight climate-day high");
+    await ranges.getByRole("button", { name: "Daily low" }).click();
+    await expect(ranges.getByRole("button", { name: "Daily low" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("fc-ranges-note")).toContainText("overnight 12-hour minimum");
+    await expect(page.getByTestId("fc-rise-sofar")).toContainText("High so far");
+    await expect(page.getByTestId("fc-rise-summary")).toContainText(/^Now \d{1,2}:\d{2} [AP]M CST \(black line\)\./);
+    await expect(page.getByTestId("fc-evolution-summary")).toContainText(/^Summary: /);
+    const acc = page.getByTestId("fc-accuracy");
+    await expect(acc.getByRole("button", { name: "Daily high, next day" })).toHaveAttribute("aria-pressed", "true");
+    await acc.getByRole("button", { name: "90 days" }).click();
+    await expect(page.getByTestId("fc-accuracy-note")).toContainText("Past accuracy doesn't predict the next forecast.");
+    await page.getByTestId("rain-section").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("rain-today")).toContainText("Sum of hourly METAR groups");
+    await expect(page.getByTestId("rain-normal")).toBeVisible();
+    await expect(page.getByTestId("rain-market")).toContainText(/our reading: .* today/);
+    await expect(page.getByTestId("rain-days-summary")).toContainText("days with measurable rain or snow so far");
+    await expect(page.getByTestId("rain-days").getByRole("table", { includeHidden: true })).toHaveCount(1);
+    await expect(page.getByTestId("rain-snow-table")).toContainText("to date");
+    // the radar comes from NOAA: the loop, or a plain note when NOAA can't be reached
+    const radar = page.getByTestId("radar");
+    await expect(radar).toContainText("a picture of rain, not an official measurement");
+    await expect(radar.getByTestId("radar-loop").or(radar.getByText(/radar picture|no radar frames/i))).toBeVisible({ timeout: 15_000 });
+    if (await radar.getByTestId("radar-loop").count()) {
+      await expect(radar.getByTestId("radar-play")).toHaveText("Play"); // no autoplay
+      await expect(radar.getByRole("group", { name: "Radar frame" }).getByRole("button").last()).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByTestId("radar-time")).toContainText("latest");
+    }
+    for (const part of ["forecast/ranges", "forecast/rise", "forecast/evolution", "forecast/accuracy", "precip", "radar"]) {
+      expect(urls.some((u) => u.includes(`/api/premium/stations/KDFW/${part}`)), part).toBe(true);
+    }
+    await expect(page.locator("body")).not.toContainText(/will (reach|hit|settle)|likely to|expected to (reach|hit)|you should/i);
+    await axe(page, "forecast and rain premium");
+  }); // prettier-ignore
+
+  test("Chicago: Kalshi's rain market is on KORD, so KMDW points there", async ({ page }) => {
+    await page.goto("/station/KMDW");
+    const m = page.getByTestId("rain-market");
+    await m.scrollIntoViewIfNeeded();
+    await expect(m).toContainText("Kalshi's Chicago rain market uses KORD (O'Hare)");
+    await expect(m.getByRole("link", { name: "KORD" })).toHaveAttribute("href", "/station/KORD");
   });
 });

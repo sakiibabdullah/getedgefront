@@ -79,6 +79,30 @@ KALSHI = {  # live markets 2026-12-04 (rules_primary): CLI location → our stat
     "Seattle": ("KSEA", "Seattle (CLISEA)"),
     "San Francisco": ("KSFO", "San Francisco (CLISFO)"),
 }
+# Kalshi monthly rain markets (KXRAIN…M, rules_primary of the open series, checked 2026-12-07):
+# "total precipitation at CLIxxx". Shown on the station page's rain section only.
+KALSHI_RAIN = {
+    "Atlanta": ("KATL", "Atlanta (CLIATL)"),
+    "Austin": ("KAUS", "Austin (CLIAUS)"),
+    "Boston": ("KBOS", "Boston (CLIBOS)"),
+    "Chicago": ("KORD", "O'Hare (CLIORD)"),
+    "Dallas": ("KDFW", "Dallas/Fort Worth (CLIDFW)"),
+    "Denver": ("KDEN", "Denver (CLIDEN)"),
+    "Detroit": ("KDTW", "Detroit (CLIDTW)"),
+    "Houston": ("KHOU", "Houston Hobby (CLIHOU)"),
+    "Las Vegas": ("KLAS", "Las Vegas (CLILAS)"),
+    "Los Angeles": ("KLAX", "Los Angeles Airport (CLILAX)"),
+    "Miami": ("KMIA", "Miami (CLIMIA)"),
+    "Minneapolis": ("KMSP", "Minneapolis (CLIMSP)"),
+    "New York": ("KNYC", "Central Park (CLINYC)"),
+    "Oklahoma City": ("KOKC", "Oklahoma City (CLIOKC)"),
+    "Philadelphia": ("KPHL", "Philadelphia (CLIPHL)"),
+    "Phoenix": ("KPHX", "Phoenix (CLIPHX)"),
+    "San Antonio": ("KSAT", "San Antonio (CLISAT)"),
+    "San Francisco": ("KSFO", "San Francisco (CLISFO)"),
+    "Seattle": ("KSEA", "Seattle (CLISEA)"),
+    "Washington": ("KDCA", "Washington National (CLIDCA)"),
+}
 PM_US = {
     "New York": "KNYC",
     "San Francisco": "KSFO",
@@ -150,6 +174,9 @@ def main() -> None:
             sid, cli = KALSHI[city]
             c["kalshi"] = {"station": sid, "cli": cli, "kinds": ["high", "low"]}
             per_station[sid] += [("kalshi", "high"), ("kalshi", "low")]
+        if city in KALSHI_RAIN:
+            sid, cli = KALSHI_RAIN[city]
+            c["kalshi_rain"] = {"station": sid, "cli": cli}
         if city in PM_US:
             c["polymarket_us"] = {"station": PM_US[city], "kinds": ["high"]}
             per_station[PM_US[city]].append(("polymarket_us", "high"))

@@ -19,7 +19,9 @@ from edgefront_core.forecast_stats import (
     MIN_DAYS,
     Fc,
     Obs,
+    Score,
     accuracy,
+    daytime_match,
     nbm_period_date,
     typical_high_time,
 )
@@ -36,6 +38,7 @@ from edgefront_core.models import (
     Station,
 )
 from edgefront_core.nbm_ranges import Percentiles, range_chances
+from edgefront_core.sun import sunrise_local_minutes
 from edgefront_core.timeutil import as_utc
 
 LABELS = {"hrrr": "HRRR", "nws": "NWS forecast"}
@@ -99,6 +102,9 @@ def nbm_ranges(session: Session, st: Station, now: datetime) -> s.NbmRangesRespo
                 chances=[s.RangeChanceOut(lo=c.lo, hi=c.hi, percent=c.percent) for c in chances],
             )
         )
+    # one time per day (a correction re-issues the same day: the latest wins)
+    per_day = dict(_final_times(session, st, today - timedelta(days=30), today))
+    m = daytime_match(per_day.values(), off)
     return s.NbmRangesResponse(
         generated_at=now,
         station_id=st.id,
@@ -107,7 +113,29 @@ def nbm_ranges(session: Session, st: Station, now: datetime) -> s.NbmRangesRespo
         label=NBM_LABEL,
         caveat=NBM_CAVEAT,
         method=NBM_METHOD,
+        daytime_match=s.DaytimeMatchOut(
+            days=m.days, percent=m.percent, window_local=m.window_local
+        ),
     )
+
+
+def _final_times(session: Session, st: Station, since: date, until: date) -> list[tuple[date, str]]:
+    """(climate day, CLI time of the high) from the finals, oldest issue first."""
+    return [
+        (d, t)
+        for d, t in session.execute(
+            select(CliProduct.climate_date, CliProduct.max_time_local)
+            .where(
+                CliProduct.station_id == st.id,
+                CliProduct.report_kind == "final",
+                CliProduct.climate_date >= since,
+                CliProduct.climate_date < until,
+                CliProduct.max_time_local.is_not(None),
+            )
+            .order_by(CliProduct.issued_at)
+        )
+        if d is not None and t
+    ]
 
 
 # ---------------------------------------------------------------- accuracy
@@ -150,8 +178,10 @@ def model_accuracy(session: Session, st: Station, now: datetime) -> s.AccuracyRe
     ]  # fmt: skip
     rows = accuracy(fcs, observed(session, st, since, today), today)
 
-    def sc(x: object) -> s.ScoreOut:
-        return s.ScoreOut(days=x.days, cli_days=x.cli_days, bias=x.bias, mae=x.mae)  # type: ignore[attr-defined]
+    def sc(x: Score) -> s.ScoreOut:
+        return s.ScoreOut(
+            days=x.days, cli_days=x.cli_days, bias=x.bias, mae=x.mae, within2=x.within2
+        )
 
     return s.AccuracyResponse(
         generated_at=now,
@@ -189,7 +219,9 @@ def _latest_run(session: Session, model: str, now: datetime) -> ModelRun | None:
 def rise_left(session: Session, st: Station, now: datetime) -> s.RiseResponse:
     today = climate_date(now, st.tz, _basis(st))
     start, end = climate_day_bounds(today, st.tz, _basis(st))
-    metar = services.high_so_far_f(session, st, now)
+    mh = services.metar_high_so_far(session, st, now)
+    metar = None if mh is None else (mh.temp.f_rounded if mh.temp else round(mh.value_f))
+    metar_exact = None if mh is None else round(mh.value_c * 9 / 5 + 32, 1)
     hf_rows = session.scalars(
         select(HfObservation).where(
             HfObservation.station_id == st.id,
@@ -201,6 +233,14 @@ def rise_left(session: Session, st: Station, now: datetime) -> s.RiseResponse:
     five = None if hf is None else round(float(hf.value_c) * 9 / 5 + 32, 1)
     highs = [v for v in (metar, five) if v is not None]
     so_far = max(highs) if highs else None
+    # the reading behind the high so far, before rounding, and when it was observed
+    exact: float | None = None
+    at: datetime | None = None
+    if so_far is not None:
+        if five is not None and hf is not None and five == so_far:
+            exact, at = five, as_utc(hf.observed_at)
+        elif mh is not None:
+            exact, at = metar_exact, as_utc(mh.observed_at)
     sources = []
     for model in ("nbm", "hrrr"):
         run = _latest_run(session, model, now)
@@ -237,17 +277,31 @@ def rise_left(session: Session, st: Station, now: datetime) -> s.RiseResponse:
             CliProduct.max_time_local.is_not(None),
         )
     ).all()
-    tt = typical_high_time([t for t in times if t], today.month)
+    off_min = round(standard_offset(ZoneInfo(st.tz), now).total_seconds() / 60)
+    rise = (
+        None
+        if st.lat is None or st.lon is None
+        else sunrise_local_minutes(today.replace(day=15), st.lat, st.lon, off_min)
+    )
+    tt = typical_high_time([t for t in times if t], today.month, sunrise_min=rise)
     return s.RiseResponse(
         generated_at=now,
         station_id=st.id,
         climate_date=today,
         high_so_far_f=so_far,
+        high_so_far_exact_f=exact,
+        high_so_far_at=at,
         metar_high_f=metar,
         five_minute_high_f=five,
         sources=sources,
         typical_high_time=s.TypicalTimeOut(
-            month=tt.month, days=tt.days, median_local=tt.median_local, range_local=tt.range_local
+            month=tt.month,
+            days=tt.days,
+            median_local=tt.median_local,
+            range_local=tt.range_local,
+            range80_local=tt.range80_local,
+            before_sunrise_percent=tt.before_sunrise_percent,
+            sunrise_local=None if rise is None else f"{int(rise) // 60:02d}:{int(rise) % 60:02d}",
         ),
         note=(
             "Model guidance: the highest value each model still has for today, minus the high so "

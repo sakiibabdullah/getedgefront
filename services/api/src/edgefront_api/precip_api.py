@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from edgefront_api import schemas as s
 from edgefront_api import services
 from edgefront_core.climate import climate_date, climate_day_bounds, effective_reports
-from edgefront_core.models import CliProduct, MetarReport, Station
+from edgefront_core.models import ClimateNormal, CliProduct, MetarReport, Station
 from edgefront_core.precip import (
     TRACE_RULE,
     Amount,
@@ -50,6 +50,60 @@ def _cli_day(c: CliProduct) -> s.CliDayOut:
             )
         ),
         snow=snow,
+    )
+
+
+def _depth(c: CliProduct) -> s.AmountOut | None:
+    if c.snow_depth_trace:
+        return s.AmountOut(inches=0, trace=True, shown="T")
+    if c.snow_depth_in is None:
+        return None
+    return s.AmountOut(inches=c.snow_depth_in, trace=False, shown=str(c.snow_depth_in))
+
+
+def _days(
+    month_start: date,
+    today: date,
+    finals: dict[date, CliProduct],
+    latest: dict[date, CliProduct],
+    today_metar: s.AmountOut,
+) -> list[s.PrecipDayOut]:
+    out = []
+    d = month_start
+    while d <= today:
+        c = finals.get(d) or latest.get(d)
+        if d == today:
+            precip = today_metar  # so far, from the hourly groups
+        elif c is not None:
+            precip = _cli_day(c).precip
+        else:
+            precip = s.AmountOut(inches=None, trace=False, shown="missing")
+        out.append(
+            s.PrecipDayOut(
+                date=d,
+                precip=precip,
+                final=d in finals and d != today,
+                snow=None if c is None else _cli_day(c).snow,
+                snow_depth=None if c is None else _depth(c),
+            )
+        )
+        d += timedelta(days=1)
+    return out
+
+
+def _normal(session: Session, st: Station, today: date) -> s.PrecipNormalOut | None:
+    rows = session.execute(
+        select(ClimateNormal.day, ClimateNormal.precip_in).where(
+            ClimateNormal.station_id == st.id, ClimateNormal.month == today.month
+        )
+    ).all()
+    vals = {d: v for d, v in rows if v is not None}
+    if not vals:
+        return None
+    return s.PrecipNormalOut(
+        to_date_in=round(float(sum(v for d, v in vals.items() if d <= today.day)), 2),
+        month_in=round(float(sum(vals.values())), 2),
+        source="NCEI 1991–2020 daily normals (RCC-ACIS)",  # noqa: RUF001
     )
 
 
@@ -137,4 +191,6 @@ def precip(session: Session, st: Station, now: datetime) -> s.PrecipResponse:
         month_precip=month,
         month_snow_cli=snow_mtd,
         trace_rule=TRACE_RULE,
+        days=_days(month_start, today, finals, latest, today_metar.amount),
+        normal=_normal(session, st, today),
     )

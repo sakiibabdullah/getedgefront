@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from edgefront_api.main import create_app
 from edgefront_core.db import session_scope
-from edgefront_core.models import CliProduct, MetarReport
+from edgefront_core.models import ClimateNormal, CliProduct, MetarReport
 from edgefront_core.registry import load_registry
 from edgefront_core.seed import seed
 from edgefront_core.settings import Settings
@@ -52,6 +52,7 @@ def cli(
     mtd: str | None,
     snow_mtd: str | None = None,
     snow_trace: bool = False,
+    depth: int | None = None,
 ) -> None:
     at = datetime.combine(d + timedelta(days=1), datetime.min.time(), tzinfo=UTC) + timedelta(
         hours=7
@@ -70,6 +71,7 @@ def cli(
             precip_mtd_in=None if mtd is None else Decimal(mtd),
             snow_mtd_in=None if snow_mtd is None else Decimal(snow_mtd),
             snow_mtd_trace=snow_trace,
+            snow_depth_in=depth,
             raw_text="x",
             raw_hash=f"{d}{kind}",
             source="s",
@@ -95,7 +97,14 @@ def loaded(engine: Engine, session_factory: sessionmaker[Session]) -> Engine:
             (3, "0.25", False, "0.35"),
             (4, "0.00", False, "0.35"),
         ]:
-            cli(s, date(2026, 12, d), "final", p, t, m, snow_mtd="0.0", snow_trace=True)
+            cli(s, date(2026, 12, d), "final", p, t, m, "0.0", True, depth=0 if d == 4 else None)
+        for day in range(1, 32):
+            s.add(
+                ClimateNormal(
+                    station_id="KDFW", month=12, day=day, max_f=57, min_f=37,
+                    precip_in=Decimal("0.10"), source_sid="x", updated_at=start,
+                )
+            )  # fmt: skip
         cli(s, date(2026, 12, 5), "preliminary", "0.15", False, "0.50")
     return engine
 
@@ -122,3 +131,16 @@ def test_precip_today_and_month(loaded: Engine) -> None:
     ) == ("2026-12-04", "0.35", "0.35", True, [])
     assert b["month_snow_cli"]["shown"] == "T"
     assert "counts as 0" in b["trace_rule"]
+    days = [(d["date"][-2:], d["precip"]["shown"], d["final"]) for d in b["days"]]
+    assert days == [
+        ("01", "0.10", True),
+        ("02", "T", True),
+        ("03", "0.25", True),
+        ("04", "0.00", True),
+        ("05", "0.15", False),  # today: so far, from the hourly groups
+    ]
+    assert b["days"][3]["snow_depth"]["shown"] == "0"
+    assert b["days"][0]["snow_depth"] is None
+    n = b["normal"]
+    assert (n["to_date_in"], n["month_in"]) == (0.5, 3.1)
+    assert "1991" in n["source"]

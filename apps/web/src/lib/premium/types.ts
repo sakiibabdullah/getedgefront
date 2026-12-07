@@ -255,3 +255,105 @@ export interface ClimateChartsResponse {
   }[];
   calendar: { date: string; hi: number | null; normal_hi: number | null; diff: number | null }[];
 }
+
+// ---------------------------------------------------------------- v3 Phase 14: forecasts
+
+export interface NbmRangesResponse {
+  generated_at: string;
+  station_id: string;
+  cycle_time: string | null;
+  days: {
+    date: string;
+    kind: "high" | "low";
+    cycle_time: string;
+    period_end: string;
+    percentiles: { mean: number | null; sd: number | null; p10: number; p25: number; p50: number; p75: number; p90: number }; // prettier-ignore
+    chances: { lo: number | null; hi: number | null; percent: number }[];
+  }[];
+  label: string;
+  caveat: string;
+  method: string;
+  daytime_match: { days: number; percent: number | null; window_local: [string, string] } | null;
+}
+
+export interface Score {
+  days: number;
+  cli_days: number;
+  bias: number | null;
+  mae: number | null;
+  within2: number | null;
+}
+
+export interface AccuracyResponse {
+  generated_at: string;
+  station_id: string;
+  min_days: number;
+  rows: { source: string; label: string; lead_days: number; kind: "high" | "low"; last30: Score; last90: Score }[]; // prettier-ignore
+  method: string;
+}
+
+export interface RiseResponse {
+  generated_at: string;
+  station_id: string;
+  climate_date: string;
+  high_so_far_f: number | null;
+  high_so_far_exact_f: number | null;
+  high_so_far_at: string | null;
+  metar_high_f: number | null;
+  five_minute_high_f: number | null;
+  sources: { source: "nbm" | "hrrr"; label: string; run_time: string | null; max_remaining_f: number | null; at: string | null; rise_f: number | null }[]; // prettier-ignore
+  typical_high_time: {
+    month: number;
+    days: number;
+    median_local: string | null;
+    range_local: [string, string] | null;
+    range80_local: [string, string] | null;
+    before_sunrise_percent: number | null;
+    sunrise_local: string | null;
+  };
+  note: string;
+}
+
+export interface EvolutionResponse {
+  generated_at: string;
+  station_id: string;
+  source: string;
+  days: { date: string; kind: "high" | "low"; points: { issued_at: string; value_f: number }[] }[];
+}
+
+// ---------------------------------------------------------------- v3 Phase 15: rain and snow
+
+export interface Amount {
+  inches: number | null;
+  trace: boolean;
+  shown: string; // "0.12", "T" or "missing"
+}
+
+export interface PrecipResponse {
+  generated_at: string;
+  station_id: string;
+  climate_date: string;
+  today_metar: { amount: Amount; reports: number; with_group: number; last_at: string | null; source: string }; // prettier-ignore
+  today_cli: { date: string; kind: string | null; issued_at: string; precip: Amount; snow: Amount | null } | null; // prettier-ignore
+  yesterday_cli: { date: string; kind: string | null; issued_at: string; precip: Amount; snow: Amount | null } | null; // prettier-ignore
+  month_precip: {
+    through: string | null;
+    ours: Amount;
+    days_counted: number;
+    days_missing: string[];
+    cli: Amount | null;
+    matches: boolean | null;
+  };
+  month_snow_cli: Amount | null;
+  trace_rule: string;
+  days: { date: string; precip: Amount; final: boolean; snow: Amount | null; snow_depth: Amount | null }[]; // prettier-ignore
+  normal: { to_date_in: number | null; month_in: number | null; source: string } | null;
+}
+
+export interface RadarResponse {
+  station_id: string;
+  frames: string[]; // ISO times, oldest first
+  bbox: [number, number, number, number]; // lon/lat: west, south, east, north
+  km_per_px: number;
+  source: string;
+}

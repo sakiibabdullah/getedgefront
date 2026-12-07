@@ -40,6 +40,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KATL",
+    "cli": "Atlanta (CLIATL)"
+   },
    "polymarket": {
     "station": "KATL",
     "kinds": [
@@ -68,6 +72,10 @@
      "high",
      "low"
     ]
+   },
+   "kalshi_rain": {
+    "station": "KAUS",
+    "cli": "Austin (CLIAUS)"
    },
    "polymarket": {
     "station": "KAUS",
@@ -98,6 +106,10 @@
      "high",
      "low"
     ]
+   },
+   "kalshi_rain": {
+    "station": "KBOS",
+    "cli": "Boston (CLIBOS)"
    },
    "robinhood": {
     "lat": 42.3616,
@@ -138,6 +150,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KORD",
+    "cli": "O'Hare (CLIORD)"
+   },
    "polymarket_us": {
     "station": "KMDW",
     "kinds": [
@@ -175,6 +191,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KDFW",
+    "cli": "Dallas/Fort Worth (CLIDFW)"
+   },
    "polymarket": {
     "station": "KDAL",
     "kinds": [
@@ -205,6 +225,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KDEN",
+    "cli": "Denver (CLIDEN)"
+   },
    "polymarket": {
     "station": "KDEN",
     "kinds": [
@@ -218,6 +242,10 @@
    "stations": [
     "KDTW"
    ],
+   "kalshi_rain": {
+    "station": "KDTW",
+    "cli": "Detroit (CLIDTW)"
+   },
    "robinhood": {
     "lat": 42.3325,
     "lon": -83.0411,
@@ -240,6 +268,10 @@
      "high",
      "low"
     ]
+   },
+   "kalshi_rain": {
+    "station": "KHOU",
+    "cli": "Houston Hobby (CLIHOU)"
    },
    "polymarket": {
     "station": "KHOU",
@@ -286,6 +318,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KLAS",
+    "cli": "Las Vegas (CLILAS)"
+   },
    "robinhood": {
     "lat": 36.1686,
     "lon": -115.1568,
@@ -308,6 +344,10 @@
      "high",
      "low"
     ]
+   },
+   "kalshi_rain": {
+    "station": "KLAX",
+    "cli": "Los Angeles Airport (CLILAX)"
    },
    "polymarket_us": {
     "station": "KLAX",
@@ -359,6 +399,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KMIA",
+    "cli": "Miami (CLIMIA)"
+   },
    "polymarket_us": {
     "station": "KMIA",
     "kinds": [
@@ -394,6 +438,10 @@
      "high",
      "low"
     ]
+   },
+   "kalshi_rain": {
+    "station": "KMSP",
+    "cli": "Minneapolis (CLIMSP)"
    },
    "robinhood": {
     "lat": 44.9757,
@@ -434,6 +482,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KNYC",
+    "cli": "Central Park (CLINYC)"
+   },
    "polymarket_us": {
     "station": "KNYC",
     "kinds": [
@@ -471,6 +523,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KOKC",
+    "cli": "Oklahoma City (CLIOKC)"
+   },
    "robinhood": {
     "lat": 35.4754,
     "lon": -97.5086,
@@ -493,6 +549,10 @@
      "high",
      "low"
     ]
+   },
+   "kalshi_rain": {
+    "station": "KPHL",
+    "cli": "Philadelphia (CLIPHL)"
    },
    "polymarket_us": {
     "station": "KPHL",
@@ -523,6 +583,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KPHX",
+    "cli": "Phoenix (CLIPHX)"
+   },
    "robinhood": {
     "lat": 33.4529,
     "lon": -112.072,
@@ -546,6 +610,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KSAT",
+    "cli": "San Antonio (CLISAT)"
+   },
    "robinhood": {
     "lat": 29.4355,
     "lon": -98.504,
@@ -568,6 +636,10 @@
      "high",
      "low"
     ]
+   },
+   "kalshi_rain": {
+    "station": "KSFO",
+    "cli": "San Francisco (CLISFO)"
    },
    "polymarket_us": {
     "station": "KSFO",
@@ -604,6 +676,10 @@
      "low"
     ]
    },
+   "kalshi_rain": {
+    "station": "KSEA",
+    "cli": "Seattle (CLISEA)"
+   },
    "polymarket": {
     "station": "KSEA",
     "kinds": [
@@ -633,6 +709,10 @@
      "high",
      "low"
     ]
+   },
+   "kalshi_rain": {
+    "station": "KDCA",
+    "cli": "Washington National (CLIDCA)"
    },
    "robinhood": {
     "lat": 38.888,
