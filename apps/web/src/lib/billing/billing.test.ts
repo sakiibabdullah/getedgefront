@@ -10,6 +10,7 @@ import {
 import { checkoutAllowed, parseAllowlist, testModeGate } from "./allowlist";
 import { stripeModeProblem } from "./mode";
 import { formatDay, formatMoney } from "./format";
+import { renewalDisclosure } from "./disclosure";
 import type { BillingStore } from "./store";
 import { billingConfig, e2eFakeStripeUrl, STRIPE_API_VERSION } from "./stripe";
 import {
@@ -167,6 +168,9 @@ describe("config and safety", () => {
   });
   it("STRIPE_MODE must match the key: test keys only in test mode (the default), live only in live", () => {
     expect(billingConfig({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_PRICE_ID: "price_1" })?.mode).toBe("test");
+    // v3 Phase 17: the annual price is optional
+    expect(billingConfig({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_PRICE_ID: "price_1" })?.annualPriceId).toBeNull();
+    expect(billingConfig({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_PRICE_ID: "price_1", STRIPE_PRICE_ID_ANNUAL: "price_y" })?.annualPriceId).toBe("price_y");
     expect(billingConfig({ STRIPE_SECRET_KEY: "rk_test_x", STRIPE_PRICE_ID: "p", STRIPE_MODE: "test" })?.taxEnabled).toBe(false);
     expect(billingConfig({ STRIPE_SECRET_KEY: "sk_live_x", STRIPE_PRICE_ID: "p", STRIPE_MODE: "live" })?.mode).toBe("live");
     expect(billingConfig({ STRIPE_SECRET_KEY: "rk_live_x", STRIPE_PRICE_ID: "p", STRIPE_MODE: "live" })?.mode).toBe("live");
@@ -552,3 +556,16 @@ describe("test-mode allowlist (BILLING_TEST_ALLOWLIST)", () => {
     expect(checkoutAllowed("anyone@example.com", { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_MODE: "test" })).toBe(false);
   });
 }); // prettier-ignore
+
+describe("annual renewal terms (v3 Phase 17)", () => {
+  it("names the year everywhere the month was", () => {
+    const year = { unitAmount: 20000, currency: "usd", interval: "year", taxBehavior: "exclusive" };
+    const now = new Date("2026-12-07T15:00:00Z");
+    expect(renewalDisclosure(year, { trial: true, trialDays: 7, now, timeZone: "UTC" }).text).toBe(
+      "7-day free trial, then $200/year plus applicable tax, renewing automatically each year until you cancel. Your card is charged on December 14, 2026 unless you cancel before then. Cancel anytime in Account → Manage billing.",
+    );
+    expect(renewalDisclosure(year, { trial: false, trialDays: 7, now }).text).toContain(
+      "Your card is charged today and then at the start of each year.",
+    );
+  });
+});

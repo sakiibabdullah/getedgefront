@@ -24,7 +24,15 @@ function ErrorLine({ error }: { error: BillingActionError | null }) {
 }
 
 /** "Start 7-day free trial" / "Subscribe": server-side Checkout Session, then Stripe. */
-export function CheckoutButton({ label, className = "" }: { label: string; className?: string }) {
+export function CheckoutButton({
+  label,
+  className = "",
+  plan = "monthly",
+}: {
+  label: string;
+  className?: string;
+  plan?: "monthly" | "annual";
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<BillingActionError | null>(null);
   return (
@@ -36,7 +44,7 @@ export function CheckoutButton({ label, className = "" }: { label: string; class
         onClick={async () => {
           setBusy(true);
           setError(null);
-          const e = await startCheckout();
+          const e = await startCheckout(plan);
           if (e) {
             setError(e);
             setBusy(false);

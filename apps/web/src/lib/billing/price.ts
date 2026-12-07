@@ -4,48 +4,83 @@ import { logJson } from "@/lib/deploy";
 
 import { billingConfig, getStripe } from "./stripe";
 
-/** The Premium price as Stripe has it (the amount is never hard-coded). */
+/** A Premium price as Stripe has it (the amount is never hard-coded). */
 export interface PremiumPrice {
   id: string;
   unitAmount: number; // smallest currency unit (cents)
   currency: string; // "usd"
-  interval: string; // "month"
+  interval: string; // "month" | "year"
   /** Stripe tax_behavior: "exclusive" = tax added on top (our setting), "inclusive", "unspecified" */
   taxBehavior: string | null;
 }
 
+/** The plans a visitor can choose (v3 Phase 17: monthly, and annual when configured). */
+export type Plan = "monthly" | "annual";
+
 const TTL_MS = 10 * 60 * 1000;
-let cached: { value: PremiumPrice | null; at: number } | null = null;
+const cache = new Map<string, { value: PremiumPrice | null; at: number }>();
 
 /**
- * Read from Stripe's Price object (STRIPE_PRICE_ID) and cached for 10 minutes, so changing the
- * price in Stripe updates the site with no code change. Null when unavailable: the UI then says
- * so instead of showing a made-up amount.
+ * Read from Stripe's Price object and cached for 10 minutes per price, so changing a price in
+ * Stripe updates the site with no code change. Null when unavailable: the UI then says so
+ * instead of showing a made-up amount.
  */
-export async function premiumPrice(nowMs = Date.now()): Promise<PremiumPrice | null> {
-  if (cached && nowMs - cached.at < TTL_MS) return cached.value;
+export async function stripePrice(id: string, nowMs = Date.now()): Promise<PremiumPrice | null> {
+  const hit = cache.get(id);
+  if (hit && nowMs - hit.at < TTL_MS) return hit.value;
   let value: PremiumPrice | null = null;
   try {
-    const config = billingConfig();
-    if (config) {
-      const p = await getStripe().prices.retrieve(config.priceId);
-      if (p.active && p.unit_amount != null && p.recurring) {
-        value = {
-          id: p.id,
-          unitAmount: p.unit_amount,
-          currency: p.currency,
-          interval: p.recurring.interval,
-          taxBehavior: p.tax_behavior ?? null,
-        };
-      }
+    const p = await getStripe().prices.retrieve(id);
+    if (p.active && p.unit_amount != null && p.recurring) {
+      value = {
+        id: p.id,
+        unitAmount: p.unit_amount,
+        currency: p.currency,
+        interval: p.recurring.interval,
+        taxBehavior: p.tax_behavior ?? null,
+      };
     }
   } catch (err) {
     logJson("error", "stripe price lookup failed", {
       error: err instanceof Error ? err.message : "unknown",
     });
     // keep a stale value rather than nothing, but retry soon
-    if (cached?.value) return cached.value;
+    if (hit?.value) return hit.value;
   }
-  cached = { value, at: nowMs };
+  cache.set(id, { value, at: nowMs });
   return value;
+}
+
+function config() {
+  try {
+    return billingConfig();
+  } catch {
+    return null;
+  }
+}
+
+/** The monthly Premium price (STRIPE_PRICE_ID). */
+export async function premiumPrice(nowMs = Date.now()): Promise<PremiumPrice | null> {
+  const c = config();
+  return c ? stripePrice(c.priceId, nowMs) : null;
+}
+
+/** Both Premium prices; `annual` is null when STRIPE_PRICE_ID_ANNUAL isn't set or unavailable. */
+export async function premiumPrices(
+  nowMs = Date.now(),
+): Promise<{ monthly: PremiumPrice | null; annual: PremiumPrice | null }> {
+  const c = config();
+  if (!c) return { monthly: null, annual: null };
+  const [monthly, annual] = await Promise.all([
+    stripePrice(c.priceId, nowMs),
+    c.annualPriceId ? stripePrice(c.annualPriceId, nowMs) : Promise.resolve(null),
+  ]);
+  return { monthly, annual: annual && annual.interval === "year" ? annual : null };
+}
+
+/** The Stripe price id for a plan, or null when that plan isn't offered on this server. */
+export function priceIdFor(plan: Plan): string | null {
+  const c = config();
+  if (!c) return null;
+  return plan === "annual" ? c.annualPriceId : c.priceId;
 }

@@ -75,6 +75,31 @@ test.describe("billing", () => {
     await expect(page.getByRole("button", { name: "Manage billing" })).toBeVisible();
   }); // prettier-ignore
 
+  test("annual: the plan picker switches the terms; checkout uses the annual price", async ({ page, request }, info) => {
+    const email = uniqueEmail(info, "annual");
+    await signUp(page, "Annual Customer", email);
+    await verify(page, email);
+    await page.goto("/pricing");
+    await expect(page.getByTestId("annual-price")).toHaveText("or $200 per year (save $40)");
+    const terms = page.getByTestId("renewal-disclosure");
+    await expect(terms).toContainText("then $20/month plus applicable tax, renewing automatically each month");
+    const picker = page.getByRole("group", { name: "Billing period" });
+    await picker.getByRole("button", { name: "Annual" }).click();
+    await expect(picker.getByRole("button", { name: "Annual" })).toHaveAttribute("aria-pressed", "true");
+    await expect(terms).toContainText("then $200/year plus applicable tax, renewing automatically each year until you cancel");
+    // the browser names a plan, never a price; anything else is refused
+    const bad = await page.request.post("/api/billing/checkout", { data: { clickId: "abcdefgh12", plan: "weekly" }, headers: { origin: "http://localhost:3000" } });
+    expect(bad.status()).toBe(400);
+    await page.getByRole("button", { name: "Start 7-day free trial" }).click();
+    await expect(page).toHaveURL(/localhost:4466\/checkout\//);
+    await expect(page.getByTestId("line-price")).toHaveText("price_e2e_premium_annual");
+    await expect(page.getByTestId("offer")).toContainText("7-day free trial");
+    await page.getByRole("button", { name: "Start trial" }).click();
+    await expectBillingState(page, "trialing");
+    await expect(page.locator("[data-billing-state]")).toContainText("Premium · $200 / year");
+    expect((await fake(request, email)).sessions[0]).toMatchObject({ trial_days: 7 });
+  }); // prettier-ignore
+
   test("cancel in the portal → canceled state, then resume", async ({ page }, info) => {
     const email = uniqueEmail(info, "cancel");
     await startTrial(page, email);

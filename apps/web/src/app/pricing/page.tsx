@@ -93,11 +93,11 @@ export default function PricingPage() {
               7-DAY FREE TRIAL
             </span>
             <h2 className="font-display text-xl font-semibold">Premium</h2>
-            <Suspense fallback={<span aria-hidden className="block h-10" />}>
+            <Suspense fallback={<span aria-hidden className="block h-[3.75rem]" />}>
               <PremiumPrice />
             </Suspense>
             <Suspense
-              fallback={<span aria-hidden className="block min-h-[15rem] sm:min-h-[12.5rem]" />}
+              fallback={<span aria-hidden className="block min-h-[18rem] sm:min-h-[15.5rem]" />}
             >
               <PremiumCta />
             </Suspense>

@@ -122,7 +122,7 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
      `customer.subscription.deleted`, `customer.subscription.trial_will_end`, `invoice.paid`,
      `invoice.payment_failed` (API version pinned to `2026-11-18.endive`).
 
-   It prints `STRIPE_PRICE_ID`, `STRIPE_PORTAL_CONFIGURATION_ID` and, the first time only,
+   It prints `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_ANNUAL` (v3 Phase 17: $200/yr), `STRIPE_PORTAL_CONFIGURATION_ID` and, the first time only,
    `STRIPE_WEBHOOK_SECRET` (Stripe shows it once; lost → Developers → Webhooks → Roll secret).
 8. **Railway → web → Variables**, then Deploy:
 
@@ -131,6 +131,7 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
    | `STRIPE_SECRET_KEY` | your `sk_test_…` / `rk_test_…` key | 🔒 |
    | `STRIPE_WEBHOOK_SECRET` | `whsec_…` from step 7 | 🔒 |
    | `STRIPE_PRICE_ID` | `price_…` from step 7 | |
+   | `STRIPE_PRICE_ID_ANNUAL` | the annual `price_…` from step 7 (optional: unset = monthly only) | |
    | `STRIPE_PORTAL_CONFIGURATION_ID` | `bpc_…` from step 7 | |
    | `STRIPE_MANAGED_PAYMENTS` | `true` (step 5; also the default) | |
    | `BILLING_TEST_ALLOWLIST` | the emails allowed to subscribe while in test mode, e.g. `you@yourdomain.com` (comma-separated; `@domain` allows a whole domain; empty = nobody) | |
@@ -139,7 +140,7 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
    on Railway).
 
 **Changing the price later:** create a new price on the product in Stripe and set
-`STRIPE_PRICE_ID` to it (existing subscribers keep their old price until you migrate them). The
+`STRIPE_PRICE_ID` (or `STRIPE_PRICE_ID_ANNUAL`) to it (existing subscribers keep their old price until you migrate them). The
 site reads the amount from Stripe and refreshes it within 10 minutes; no code change.
 
 ## What we store
