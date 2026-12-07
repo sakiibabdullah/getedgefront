@@ -46,25 +46,41 @@ async function userLimit(userId: string, now: number) {
   return step;
 }
 
-/** `route` is the public route name for logs, e.g. "hf-current"; `apiPath` the internal path. */
-export async function premiumProxy(route: string, apiPath: string): Promise<Response> {
+/** Steps 1-2 for a route that is not a plain JSON proxy (e.g. radar images): a refusal, or null
+ * when the viewer is Premium and within the limit. */
+export async function premiumGate(route: string): Promise<Response | null> {
   const v = await getViewer();
   if (!v.user || v.tier !== "premium") {
     logJson("warn", "premium refused", { route, reason: v.user ? "free" : "signed_out" });
     return deny(403, "premium_required");
   }
+  return checkLimit(route, v.user.id);
+}
+
+async function checkLimit(route: string, userId: string): Promise<Response | null> {
   let limit;
   try {
-    limit = await userLimit(v.user.id, Date.now());
+    limit = await userLimit(userId, Date.now());
   } catch (err) {
     // The limit is protection, not a gate: if its table can't be reached, serve the data.
     logJson("error", "premium limit unavailable", { error: err instanceof Error ? err.message : "unknown" });
     limit = null;
   } // prettier-ignore
   if (limit && !limit.ok) {
-    logJson("warn", "premium rate limited", { route, user_ref: ref(v.user.id), retry_after_s: limit.retryAfterS }); // prettier-ignore
+    logJson("warn", "premium rate limited", { route, user_ref: ref(userId), retry_after_s: limit.retryAfterS }); // prettier-ignore
     return deny(429, "too_many_requests", { "Retry-After": String(limit.retryAfterS) });
   }
+  return null;
+}
+
+/** `route` is the public route name for logs, e.g. "hf-current"; `apiPath` the internal path. */
+export async function premiumProxy(route: string, apiPath: string): Promise<Response> {
+  const refused = await premiumGate(route);
+  if (refused) return refused;
+  return internalJson(route, apiPath);
+}
+
+async function internalJson(route: string, apiPath: string): Promise<Response> {
   try {
     const res = await fetch(`${apiInternalUrl()}/api/v1/internal${apiPath}`, {
       cache: "no-store",

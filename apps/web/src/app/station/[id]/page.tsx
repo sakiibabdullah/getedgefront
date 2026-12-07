@@ -6,11 +6,13 @@ import { PageShell } from "@/components/Chrome";
 import { ClimateToday } from "@/components/station/ClimateToday";
 import { DailySummaries } from "@/components/station/DailySummaries";
 import { ForecastCard } from "@/components/station/ForecastCard";
+import { ForecastSections } from "@/components/station/ForecastSections";
 import { HfReadings } from "@/components/station/HfReadings";
 import { NearbyStations } from "@/components/station/NearbyStations";
 import { MetarReports } from "@/components/station/MetarReports";
 import { ModelGuidance } from "@/components/station/ModelGuidance";
 import { ObservedChart } from "@/components/station/ObservedChart";
+import { RainSection } from "@/components/station/RainSection";
 import { StationNow } from "@/components/station/StationNow";
 import { VenueView } from "@/components/station/VenueView";
 import { StationSearch } from "@/components/StationSearch";
@@ -29,7 +31,7 @@ import {
 import registry from "@/generated/stations.json";
 import { apiInternalUrl } from "@/lib/api";
 import { pageMeta } from "@/lib/site";
-import { formatLocalWithZone } from "@/lib/time";
+import { formatLocalWithZone, tzAbbrev } from "@/lib/time";
 import { VENUE_LABEL, VENUE_ORDER } from "@/lib/venues";
 import type { HighSoFar, StationMeta } from "@/lib/types";
 
@@ -205,6 +207,17 @@ async function StationContent({ params }: { params: PageProps<"/station/[id]">["
           high={cur.ok ? cur.data.high_so_far : null}
         />
       </Suspense>
+      <ForecastSections
+        stationId={sid}
+        stdOffsetMin={st.std_utc_offset_minutes}
+        zone={tzAbbrev("2026-01-15T12:00:00Z", st.tz)}
+      />
+      <RainSection
+        stationId={sid}
+        city={st.city}
+        tz={st.tz}
+        stdOffsetMin={st.std_utc_offset_minutes}
+      />
       <NearbyStations stationId={sid} />
       <Suspense fallback={<Skeleton className="h-[260px]" label="Loading daily summaries" />}>
         <DailySection sid={sid} />

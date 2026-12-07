@@ -59,6 +59,8 @@ def cli_row(st: Station, p: RawProduct, fetched_at: datetime) -> CliProduct:
         snow_trace=c.snow_trace,
         snow_mtd_in=c.snow_mtd_in,
         snow_mtd_trace=c.snow_mtd_trace,
+        snow_depth_in=c.snow_depth_in,
+        snow_depth_trace=c.snow_depth_trace,
         normal_high_f=c.max.normal_f,
         normal_low_f=c.min.normal_f,
         departure_high_f=c.max.departure_f,

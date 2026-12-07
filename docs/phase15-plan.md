@@ -36,3 +36,34 @@ official". No design covers this phase yet (`design/v3/` has none for rain, snow
   loop + map layer, or should I build from this plan?
 - **Q4. Rain estimate around each station** (MRMS QPE, "radar estimate, not official"): only with
   Q1 (a); with (b) we would show the radar picture without an amount. OK to drop the amount if (b)?
+
+## 3. Decisions (owner, 2026-12-07) and what was built (branch `v3-phase-14-15-ui`)
+
+- **Design:** `design/v3/Rain.dc.html` (sections on the station page below "Today vs climate").
+- **Q1 radar: (b), with NOAA instead of IEM.** IEM's terms: its data is public domain ("may be
+  used for any lawful purpose", attribution appreciated), but the site footer says "All rights
+  reserved" and no usage limits are published for its tile service, so commercial use is not
+  clearly settled. NOAA nowCOAST's WMS (`conus_base_reflectivity_mosaic`, NEXRAD base reflectivity
+  mosaic) states "Fees: NONE" and "AccessConstraints: NONE" in its capabilities, updates about
+  every 4 minutes and keeps hours of history. Used instead, per the owner's rule.
+  - Loop: 12 frames over the last 60 min (5-minute steps, the nearest NOAA time to each step),
+    play/pause, frame buttons, no autoplay; with reduced motion the loop runs only when asked and
+    steps more slowly. Label: "a picture of rain, not an official measurement"; credit "NOAA
+    nowCOAST, NEXRAD base reflectivity mosaic".
+  - The browser only talks to our routes: `/api/premium/stations/{id}/radar` (frame times and the
+    picture's extent) and `/radar/frame?t=…` (one PNG, fetched from NOAA by the server with the
+    EdgeFront User-Agent). Both Premium-only, `private, no-store`, in the 403 leak list. The CSP is
+    unchanged.
+  - Text alternative: each frame's alt text names its time; the line under the picture gives the
+    share of the area within 25 and 50 km that shows radar echoes in the frame on screen.
+  - A frame is ~20 KB and loads in about 1 s from NOAA.
+- **Q2 Kalshi rain view: yes**, station plus our reading only. The open Kalshi monthly rain series
+  (KXRAIN…M) settle on "total precipitation at CLIxxx": 20 cities, in `tools/write_venues.py`
+  (`KALSHI_RAIN`). Chicago's rain market uses O'Hare (KORD), not Midway, so KMDW's page points to
+  KORD. Not shown on board/map venue filters (those are for temperature markets).
+- **Q4 radar rain amount: dropped** for now.
+- API additions: the month's days (CLI final per day, today so far from the hourly groups), the
+  1991–2020 normal to date and for the month (RCC-ACIS, named), and the CLI snow depth (migration
+  0018 adds it and fills it from the last 40 days of stored reports).
+- Month to date is shown only when every day is in (the CLI finals through yesterday plus today
+  so far); a missing day is "M", never zero.

@@ -2,7 +2,7 @@ import registry from "@/generated/stations.json";
 import { premiumProxy } from "@/lib/premium/server";
 
 const KNOWN = new Set(registry.stations.map((s) => s.id));
-/** v3 Phase 14 (data only until the designs arrive): NBM range chances, model accuracy, rise
+/** v3 Phase 14 (the station page's forecast sections): NBM range chances, model accuracy, rise
  * left today, NWS forecast evolution. */
 const PARTS = new Set(["ranges", "accuracy", "rise", "evolution"]);
 

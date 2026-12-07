@@ -13,6 +13,8 @@ export interface CityVenues {
   city: string;
   stations: string[];
   kalshi?: { station: string; cli: string; kinds: Kind[] };
+  /** Kalshi monthly rain market (v3 Phase 15): its CLI location and our station for it. */
+  kalshi_rain?: { station: string; cli: string };
   polymarket_us?: { station: string; kinds: Kind[] };
   polymarket?: { station: string; kinds: Kind[] };
   robinhood?: { lat: number; lon: number; nearest: string; nearest_km: number; kinds: Kind[] };

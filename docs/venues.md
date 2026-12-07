@@ -124,6 +124,15 @@ The older Kalshi NWS-only contracts (NHIGH, CHIHIGH, LAHIGH, DENHIGH…: "…pub
 Weather Service's ("NWS") Daily Climate Report for Central Park, New York") have **no open
 markets** today.
 
+## Kalshi monthly rain markets (v3 Phase 15, checked 2026-12-07)
+
+Open series KXRAIN…M ("total precipitation at CLIxxx" for the month): Atlanta CLIATL, Austin
+CLIAUS, Boston CLIBOS, Chicago **CLIORD (O'Hare)**, Dallas CLIDFW, Denver CLIDEN, Detroit CLIDTW,
+Houston CLIHOU (Hobby), Las Vegas CLILAS, Los Angeles CLILAX, Miami CLIMIA, Minneapolis CLIMSP,
+New York Central Park, Oklahoma City CLIOKC, Philadelphia CLIPHL, Phoenix CLIPHX, San Antonio
+CLISAT, San Francisco CLISFO, Seattle CLISEA, Washington CLIDCA. The site shows only the station
+and our reading (the rain section of the station page).
+
 ## Polymarket US (polymarket.us)
 
 From the Polymarket US weather FAQ (no date on the page): settlement "is determined by the official

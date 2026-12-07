@@ -251,6 +251,8 @@ class CliProduct(Base):
     snow_trace: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     snow_mtd_in: Mapped[Decimal | None] = mapped_column(Numeric(6, 1))
     snow_mtd_trace: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    snow_depth_in: Mapped[int | None] = mapped_column(Integer)  # v3 Phase 15 UI (migration 0018)
+    snow_depth_trace: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     normal_high_f: Mapped[int | None] = mapped_column(Integer)
     normal_low_f: Mapped[int | None] = mapped_column(Integer)
     departure_high_f: Mapped[int | None] = mapped_column(Integer)

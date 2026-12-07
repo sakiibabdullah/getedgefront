@@ -82,3 +82,18 @@ with each forecast update (from part 1's stored values; starts empty).
 - Found while testing: model runs that change step (NBM hourly then 3-hourly, LAMP) lost their
   3-hourly days in the archive (fixed); NBP starts 24 h after its cycle, so today's chances come
   from the newest run that still has today (usually 00Z).
+
+## 5. Page UI (owner, 2026-12-07; branch `v3-phase-14-15-ui`)
+
+- **Design:** `design/v3/Forecast.dc.html`, on the station page below "Today vs climate".
+  Premium, with a locked teaser per card for free and signed-out visitors (no Premium request).
+- **Q4 follow-up, defined:** "NBM's daytime max matched the CLI high on X% of the last 30 days":
+  the share of the last 30 CLI finals whose time of the high falls inside NBM's daytime window
+  (12–00 UTC, shown in local standard time); on those days the two describe the same peak. Shown
+  only once 30 days are in.
+- Rise left today: the high so far with its time and the unrounded reading; the usual time of the
+  high as the middle half and middle 80 % of this month's CLI times, and the share before sunrise
+  (sunrise computed for the 15th of the month at the station, NOAA solar formulas).
+- Model accuracy: next-day (lead 1) high/low, 30/90 days, bias, typical miss and the share within
+  ±2 °F.
+- NWS forecast changes: a step chart with a one-sentence summary and a table view.

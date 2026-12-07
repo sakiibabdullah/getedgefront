@@ -59,6 +59,7 @@ class Score:
     cli_days: int
     bias: float | None  # forecast - observed, °F
     mae: float | None
+    within2: int | None = None  # % of days the forecast was within ±2 °F of the observed
 
 
 def score(pairs: Sequence[tuple[float, int, str]]) -> Score:
@@ -68,7 +69,8 @@ def score(pairs: Sequence[tuple[float, int, str]]) -> Score:
     if n < MIN_DAYS:
         return Score(n, cli, None, None)
     err = [f - o for f, o, _ in pairs]
-    return Score(n, cli, round(mean(err), 1), round(mean(abs(e) for e in err), 1))
+    near = round(100 * sum(1 for e in err if abs(e) <= 2) / n)
+    return Score(n, cli, round(mean(err), 1), round(mean(abs(e) for e in err), 1), near)
 
 
 @dataclass(frozen=True)
@@ -114,6 +116,8 @@ class TypicalTime:
     days: int
     median_local: str | None  # "HH:MM" local standard time
     range_local: tuple[str, str] | None  # 25th-75th percentile
+    range80_local: tuple[str, str] | None = None  # 10th-90th percentile
+    before_sunrise_percent: int | None = None  # share of the days whose high came before sunrise
 
 
 def _hhmm(m: float) -> str:
@@ -121,8 +125,11 @@ def _hhmm(m: float) -> str:
     return f"{m // 60:02d}:{m % 60:02d}"
 
 
-def typical_high_time(times: Iterable[str], month: int, min_days: int = 7) -> TypicalTime:
-    """From the CLI 'time of the max' ("HH:MM" LST) of this month's days."""
+def typical_high_time(
+    times: Iterable[str], month: int, min_days: int = 7, sunrise_min: float | None = None
+) -> TypicalTime:
+    """From the CLI 'time of the max' ("HH:MM" LST) of this month's days. `sunrise_min`: sunrise
+    in minutes after local standard midnight, mid-month."""
     mins = sorted(int(t[:2]) * 60 + int(t[3:5]) for t in times if t and len(t) >= 5)
     if len(mins) < min_days:
         return TypicalTime(month, len(mins), None, None)
@@ -132,7 +139,45 @@ def typical_high_time(times: Iterable[str], month: int, min_days: int = 7) -> Ty
         lo, hi = int(i), min(int(i) + 1, len(mins) - 1)
         return mins[lo] + (mins[hi] - mins[lo]) * (i - lo)
 
-    return TypicalTime(month, len(mins), _hhmm(median(mins)), (_hhmm(pct(0.25)), _hhmm(pct(0.75))))
+    early = (
+        None
+        if sunrise_min is None
+        else round(100 * sum(1 for m in mins if m < sunrise_min) / len(mins))
+    )
+    return TypicalTime(
+        month,
+        len(mins),
+        _hhmm(median(mins)),
+        (_hhmm(pct(0.25)), _hhmm(pct(0.75))),
+        (_hhmm(pct(0.1)), _hhmm(pct(0.9))),
+        early,
+    )
+
+
+# ---------------------------------------------------------------- NBM daytime window vs the CLI
+
+
+DAYTIME_DAYS = 30
+
+
+@dataclass(frozen=True)
+class DaytimeMatch:
+    days: int  # CLI finals with a time of the high, in the last 30 days
+    percent: int | None  # None until DAYTIME_DAYS days
+    window_local: tuple[str, str]  # NBM's daytime window, local standard time
+
+
+def daytime_match(times: Iterable[str], std_offset: timedelta) -> DaytimeMatch:
+    """How often the climate-day high (CLI, time "HH:MM" LST) was set inside NBM's daytime window
+    (12-00 UTC): on those days NBM's daytime max and the CLI high describe the same peak."""
+    off = round(std_offset.total_seconds() / 60)
+    start, end = (12 * 60 + off) % 1440, (24 * 60 + off) % 1440
+    mins = [int(t[:2]) * 60 + int(t[3:5]) for t in times if t and len(t) >= 5]
+    window = (_hhmm(start), _hhmm(end))
+    if len(mins) < DAYTIME_DAYS:
+        return DaytimeMatch(len(mins), None, window)
+    inside = sum(1 for m in mins if start <= m <= end)
+    return DaytimeMatch(len(mins), round(100 * inside / len(mins)), window)
 
 
 # ---------------------------------------------------------------- NBM daytime periods

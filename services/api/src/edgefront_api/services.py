@@ -413,10 +413,15 @@ def board(
     )
 
 
+def metar_high_so_far(session: Session, st: Station, now: datetime) -> s.HighSoFarOut | None:
+    """Today's METAR high so far (value, precision, time), or None."""
+    reps = effective_reports(_reports(session, [st.id], now - timedelta(hours=30)))
+    return _high_out(reps, st, now)
+
+
 def high_so_far_f(session: Session, st: Station, now: datetime) -> int | None:
     """Today's METAR high so far in whole °F (as displayed), or None."""
-    reps = effective_reports(_reports(session, [st.id], now - timedelta(hours=30)))
-    h = _high_out(reps, st, now)
+    h = metar_high_so_far(session, st, now)
     if h is None:
         return None
     return h.temp.f_rounded if h.temp else round(h.value_f)

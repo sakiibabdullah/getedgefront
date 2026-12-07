@@ -35,6 +35,7 @@ _TEMP = re.compile(
 _PRECIP = re.compile(r"^\s+(YESTERDAY|TODAY)\s+(?P<val>\d+\.\d+R?|T|MM)(?:\s|$)")
 # v3 Phase 15: month to date (precipitation and snowfall tables), and the daily snowfall row
 _MTD = re.compile(r"^\s+MONTH TO DATE\s+(?P<val>\d+\.\d+R?|T|MM)(?:\s|$)")
+_DEPTH = re.compile(r"^\s+SNOW DEPTH\s+(?P<val>\d+R?|T|MM)(?:\s|$)")
 _SNOW = re.compile(r"^\s+(YESTERDAY|TODAY)\s+(?P<val>\d+\.\d+R?|T|MM)(?:\s|$)")
 
 
@@ -69,6 +70,8 @@ class Cli:
     snow_trace: bool = False
     snow_mtd_in: Decimal | None = None
     snow_mtd_trace: bool = False
+    snow_depth_in: int | None = None  # whole inches on the ground; T = trace
+    snow_depth_trace: bool = False
     errors: list[str] = field(default_factory=list)
 
 
@@ -171,6 +174,10 @@ def parse_cli(text: str) -> Cli:
         elif section == "snow" and (sm := _MTD.match(line)) is not None:
             if out.snow_mtd_in is None and not out.snow_mtd_trace:
                 out.snow_mtd_in, out.snow_mtd_trace = _amount(sm.group("val"))
+        elif section == "snow" and (dm := _DEPTH.match(line)) is not None:
+            raw = dm.group("val").rstrip("R")
+            out.snow_depth_trace = raw == "T"
+            out.snow_depth_in = int(raw) if raw.isdigit() else None
         elif section == "snow" and (sd := _SNOW.match(line)) is not None:
             if out.snow_in is None and not out.snow_trace:
                 out.snow_in, out.snow_trace = _amount(sd.group("val"))

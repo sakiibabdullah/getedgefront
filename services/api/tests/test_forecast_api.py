@@ -177,7 +177,8 @@ def test_accuracy_uses_cli_then_acis(
     (row,) = b["rows"]
     assert (row["source"], row["label"], row["lead_days"], row["kind"]) == ("nbm", "NBM", 1, "high")
     # 11 days at +1 °F (ACIS 70), Dec 4 at +4 °F (CLI 67 wins over ACIS 70)
-    assert row["last30"] == {"days": 12, "cli_days": 1, "bias": 1.2, "mae": 1.2}
+    # 11 of 12 within ±2 °F
+    assert row["last30"] == {"days": 12, "cli_days": 1, "bias": 1.2, "mae": 1.2, "within2": 92}
 
 
 def test_rise_left_today(loaded: Engine, session_factory: sessionmaker[Session]) -> None:
@@ -231,6 +232,9 @@ def test_rise_left_today(loaded: Engine, session_factory: sessionmaker[Session])
         "days": 7,
         "median_local": "15:20",
         "range_local": ["14:56", "15:42"],
+        "range80_local": ["14:30", "15:55"],
+        "before_sunrise_percent": None,  # the test station has no coordinates
+        "sunrise_local": None,
     }
     assert "Not a forecast by EdgeFront" in b["note"]
 

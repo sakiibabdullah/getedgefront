@@ -915,6 +915,12 @@ class NbmRangesDayOut(BaseModel):
     chances: list[RangeChanceOut]  # sums to 100
 
 
+class DaytimeMatchOut(BaseModel):
+    days: int  # CLI finals with a time of the high in the last 30 days
+    percent: int | None  # high set inside NBM's daytime window; None until 30 days
+    window_local: tuple[str, str]  # "HH:MM" local standard time
+
+
 class NbmRangesResponse(BaseModel):
     generated_at: datetime
     station_id: str
@@ -923,6 +929,7 @@ class NbmRangesResponse(BaseModel):
     label: str
     caveat: str
     method: str
+    daytime_match: DaytimeMatchOut | None = None
 
 
 class ScoreOut(BaseModel):
@@ -930,6 +937,7 @@ class ScoreOut(BaseModel):
     cli_days: int  # observed from the CLI final; the rest from RCC-ACIS
     bias: float | None  # forecast - observed, °F; None below min_days
     mae: float | None
+    within2: int | None = None  # % of days within ±2 °F; None below min_days
 
 
 class AccuracyRowOut(BaseModel):
@@ -962,7 +970,10 @@ class TypicalTimeOut(BaseModel):
     month: int
     days: int
     median_local: str | None  # "HH:MM" local standard time
-    range_local: tuple[str, str] | None
+    range_local: tuple[str, str] | None  # middle half of the days
+    range80_local: tuple[str, str] | None = None  # middle 80 % of the days
+    before_sunrise_percent: int | None = None
+    sunrise_local: str | None = None  # mid-month, local standard time
 
 
 class RiseResponse(BaseModel):
@@ -970,6 +981,8 @@ class RiseResponse(BaseModel):
     station_id: str
     climate_date: date
     high_so_far_f: float | None  # the higher of the METAR and 5-minute highs so far
+    high_so_far_exact_f: float | None = None  # the same reading before rounding (tenths)
+    high_so_far_at: datetime | None = None
     metar_high_f: int | None
     five_minute_high_f: float | None
     sources: list[RiseSourceOut]
@@ -1029,6 +1042,20 @@ class MonthToDateOut(BaseModel):
     matches: bool | None
 
 
+class PrecipDayOut(BaseModel):
+    date: date
+    precip: AmountOut
+    final: bool  # the CLI final; False: today so far from hourly METARs, or no final yet
+    snow: AmountOut | None  # None: no snowfall table that day
+    snow_depth: AmountOut | None  # whole inches on the ground
+
+
+class PrecipNormalOut(BaseModel):
+    to_date_in: float | None  # day 1 through today
+    month_in: float | None
+    source: str
+
+
 class PrecipResponse(BaseModel):
     generated_at: datetime
     station_id: str
@@ -1039,3 +1066,5 @@ class PrecipResponse(BaseModel):
     month_precip: MonthToDateOut
     month_snow_cli: AmountOut | None  # the latest CLI's snowfall month to date
     trace_rule: str
+    days: list[PrecipDayOut] = []  # this month, day 1 through today
+    normal: PrecipNormalOut | None = None
