@@ -1,5 +1,6 @@
 "use client";
 
+import { CsvDownload } from "@/components/CsvDownload";
 import { Fragment, useState } from "react";
 
 import { formatLocalWithZone, formatShortDate, formatZulu, hhmmTo12h } from "@/lib/time";
@@ -47,7 +48,12 @@ export function DailySummaries({
             standard time
           </span>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <CsvDownload
+            stationId={stationId}
+            dataset="daily-summaries"
+            what="CLI and DSM daily summaries, last 90 days"
+          />
           <span className="rounded-full bg-brand-tint px-2.5 py-1 font-semibold text-brand-hover">
             CLI · Daily Climate Report
           </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CsvDownload } from "@/components/CsvDownload";
 /**
  * v3 Phase 13 (Premium): the Climate page charts (design Climate.dc.html). Layout, copy and
  * colours from the design; every number from /api/premium/stations/{id}/climate.
@@ -48,6 +49,7 @@ export function ClimateCharts({ stationId }: { stationId: string }) {
   );
   return (
     <div className="flex flex-col gap-6" data-testid="climate-charts">
+      <div className="flex flex-wrap items-center gap-2">
       <div role="group" aria-label="Range" className="flex gap-1 self-start rounded-[10px] bg-[#EEF1EF] p-1">
         {(["year", "12m"] as const).map((r) => (
           <button
@@ -60,6 +62,8 @@ export function ClimateCharts({ stationId }: { stationId: string }) {
             {r === "year" ? "This year" : "Last 12 months"}
           </button>
         ))}
+      </div>
+      <CsvDownload stationId={stationId} dataset="climate" query={`range=${range}`} what={`daily high vs normal, ${range === "year" ? "this year" : "last 12 months"}`} />
       </div>
       {pending ? (
         <Skeleton className="h-[420px]" label="Loading climate charts" />
