@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { bbox, frameUrl, parseTimes, pickFrames, validFrameTime } from "./radar";
+import {
+  bbox,
+  frameUrl,
+  mapViewUrl,
+  parseMapView,
+  parseTimes,
+  pickFrames,
+  RADAR_WMS,
+  toMercator,
+  validFrameTime,
+} from "./radar";
 
 const CAPS = `<Layer><Dimension name="time" default="2026-12-07T08:11:53Z" units="ISO8601" nearestValue="1">2026-12-07T07:00:13.000Z,2026-12-07T07:04:15.000Z,2026-12-07T07:08:23.000Z</Dimension></Layer>`;
 
@@ -65,4 +75,24 @@ describe("radar", () => {
     expect(validFrameTime("now", now)).toBeNull();
     expect(validFrameTime(null, now)).toBeNull();
   });
+});
+
+describe("radar on the live map (v3 Phase 15)", () => {
+  const q = (s: string) => new URLSearchParams(s);
+  it("accepts a sane view only", () => {
+    expect(parseMapView(q("bbox=-100,30,-95,35&w=800&h=600"))).toEqual({ box: [-100, 30, -95, 35], w: 800, h: 600 });
+    for (const bad of ["bbox=-95,30,-100,35&w=800&h=600", "bbox=-100,30,-95&w=800&h=600", "bbox=-100,30,-95,89&w=800&h=600", "bbox=-100,30,-95,35&w=4000&h=600", "bbox=-100,30,-95,35&w=10&h=600", "bbox=a,b,c,d&w=800&h=600", "bbox=-100,30,-95,35&w=800.5&h=600"]) {
+      expect(parseMapView(q(bad)), bad).toBeNull();
+    }
+  }); // prettier-ignore
+  it("asks NOAA for the view in Web Mercator, at the given time", () => {
+    expect(toMercator(0, 0)).toEqual([0, 0]);
+    const [x, y] = toMercator(-97, 33);
+    expect(x).toBeCloseTo(-10797990.6, 0);
+    expect(y).toBeCloseTo(3895303.9, 0);
+    const u = new URL(mapViewUrl([-100, 30, -95, 35], 800, 600, Date.parse("2026-12-07T14:20:00Z")));
+    expect(u.origin + u.pathname).toBe(RADAR_WMS);
+    expect(Object.fromEntries(u.searchParams)).toMatchObject({ request: "GetMap", srs: "EPSG:3857", width: "800", height: "600", transparent: "true", time: "2026-12-07T14:20:00.000Z", layers: "conus_base_reflectivity_mosaic" });
+    expect(u.searchParams.get("bbox")!.split(",").map(Number)[0]).toBeCloseTo(-11131949.1, 0);
+  }); // prettier-ignore
 });
