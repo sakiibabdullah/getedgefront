@@ -107,14 +107,24 @@ export function toMercator(lon: number, lat: number): [number, number] {
   return [Math.round(x * 10) / 10 || 0, Math.round(y * 10) / 10 || 0]; // never -0
 }
 
-/** NOAA WMS GetMap for the map's view at one radar time (EPSG:3857, transparent PNG). */
-export function mapViewUrl(box: [number, number, number, number], w: number, h: number, time: number): string {
+/** NOAA WMS GetMap for the map's view at one time (EPSG:3857, transparent PNG). */
+export function wmsViewUrl(wms: string, layer: string, box: [number, number, number, number], w: number, h: number, time: number): string {
   const [x0, y0] = toMercator(box[0], box[1]);
   const [x1, y1] = toMercator(box[2], box[3]);
   const q = new URLSearchParams({
-    service: "WMS", version: "1.1.1", request: "GetMap", layers: RADAR_LAYER, styles: "",
+    service: "WMS", version: "1.1.1", request: "GetMap", layers: layer, styles: "",
     srs: "EPSG:3857", bbox: [x0, y0, x1, y1].join(","), width: String(w), height: String(h),
     format: "image/png", transparent: "true", time: new Date(time).toISOString(),
   });
-  return `${RADAR_WMS}?${q.toString()}`;
+  return `${wms}?${q.toString()}`;
 } // prettier-ignore
+
+/** The radar picture for the map's view at one radar time. */
+export function mapViewUrl(
+  box: [number, number, number, number],
+  w: number,
+  h: number,
+  time: number,
+): string {
+  return wmsViewUrl(RADAR_WMS, RADAR_LAYER, box, w, h, time);
+}

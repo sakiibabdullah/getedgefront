@@ -43,6 +43,9 @@ const PREMIUM_ROUTES = [
   // v3 Phase 15 live map: the radar layer (newest time, and the picture of a view)
   "/api/premium/map/radar",
   `/api/premium/map/radar/image?bbox=-100,30,-95,35&w=400&h=300&t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
+  // v3 Phase 16 live map: the clouds layer (newest time, and the picture of a view)
+  "/api/premium/map/clouds",
+  `/api/premium/map/clouds/image?bbox=-100,30,-95,35&w=400&h=300&t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
   // v3 Phase 15 page: the radar loop (frame times, and one frame from 10 minutes ago)
   "/api/premium/stations/KDFW/radar",
   `/api/premium/stations/KDFW/radar/frame?t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
@@ -624,7 +627,8 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
     const menu = page.getByTestId("map-layers");
     await expect(menu.getByRole("switch", { name: "Nearby stations" })).toBeChecked();
     await expect(menu.getByRole("switch", { name: "Radar (rain)" })).not.toBeChecked();
-    for (const n of ["Fronts", "Clouds (satellite)", "Buoys & coast"]) await expect(menu.getByRole("switch", { name: `${n} Coming soon` })).toBeDisabled();
+    await expect(menu.getByRole("switch", { name: "Clouds (satellite)" })).not.toBeChecked();
+    for (const n of ["Fronts", "Buoys & coast"]) await expect(menu.getByRole("switch", { name: `${n} Coming soon` })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(layers).toBeFocused();
@@ -683,6 +687,39 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
     await expect(caption).toHaveCount(0);
     await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-radar", "off");
     await axe(page, "map radar");
+  }); // prettier-ignore
+
+  test("clouds layer: one NOAA satellite picture of the view, under the radar, captioned, off again", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await blockOpenFreeMap(page);
+    const urls = recordRequests(page);
+    await page.goto("/map");
+    await expect(page.getByTestId("map-list").getByRole("button")).toHaveCount(28, { timeout: 15_000 });
+    const layers = page.getByRole("button", { name: /Layers/ });
+    await layers.click();
+    await page.getByTestId("map-layers").getByRole("switch", { name: "Clouds (satellite)" }).check();
+    await expect(layers).toContainText("2 on");
+    await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-clouds", "on");
+    const caption = page.getByTestId("clouds-caption");
+    await expect(caption).toContainText("Clouds (satellite): a satellite picture of cloud tops (infrared), not an official measurement · NOAA nowCOAST, GOES East & West");
+    await expect(caption).toHaveAttribute("data-state", /^(ok|error)$/, { timeout: 20_000 });
+    if ((await caption.getAttribute("data-state")) === "ok") await expect(caption).toContainText(/ · \d{2}:\d{2}Z$/);
+    await expect.poll(() => urls.map((u) => decodeURIComponent(u)).filter((u) => /\/api\/premium\/map\/clouds\/image\?bbox=-?[\d.]+,-?[\d.]+,-?[\d.]+,-?[\d.]+&w=\d+&h=\d+&t=\d{4}-/.test(u)).length).toBeGreaterThan(0);
+    // both pictures on: clouds sit under the radar
+    await page.getByTestId("map-layers").getByRole("switch", { name: "Radar (rain)" }).check();
+    await expect(layers).toContainText("3 on");
+    if ((await caption.getAttribute("data-state")) === "ok") {
+      await expect(page.getByTestId("radar-caption")).toHaveAttribute("data-state", /^(ok|error)$/, { timeout: 20_000 });
+      const order = await page.getByTestId("map-canvas").evaluate((el) => {
+        const m = (el as HTMLElement & { __efMap: { getStyle(): { layers: { id: string }[] } } }).__efMap;
+        return m.getStyle().layers.map((l) => l.id).filter((id) => id.startsWith("ef-"));
+      });
+      if (order.includes("ef-radar-layer")) expect(order.indexOf("ef-clouds-layer")).toBeLessThan(order.indexOf("ef-radar-layer"));
+    }
+    await page.getByTestId("map-layers").getByRole("switch", { name: "Clouds (satellite)" }).uncheck();
+    await expect(caption).toHaveCount(0);
+    await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-clouds", "off");
+    await axe(page, "map clouds");
   }); // prettier-ignore
 });
 

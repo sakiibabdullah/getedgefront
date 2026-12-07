@@ -35,7 +35,7 @@ import { useNow } from "@/lib/hooks";
 import { UpstreamDown } from "../states";
 import { MapSkeletonFill } from "./MapSkeleton";
 import { NearbyLayer } from "./nearbyLayer";
-import { RadarLayer, type RadarStatus } from "./radarLayer";
+import { CLOUDS, PictureLayer, type PictureStatus, RADAR } from "./pictureLayer";
 
 /**
  * The live station map for Premium members (v2 Phase 10 B5). MapLibre with OpenFreeMap; if the
@@ -98,8 +98,11 @@ export function LiveMap() {
   const [nearbyOn, setNearbyOn] = useState(true);
   const nearbyLayer = useRef<NearbyLayer | null>(null);
   const [radarOn, setRadarOn] = useState(false);
-  const [radar, setRadar] = useState<RadarStatus>({ state: "off", time: null });
-  const radarLayer = useRef<RadarLayer | null>(null);
+  const [radar, setRadar] = useState<PictureStatus>({ state: "off", time: null });
+  const radarLayer = useRef<PictureLayer | null>(null);
+  const [cloudsOn, setCloudsOn] = useState(false);
+  const [clouds, setClouds] = useState<PictureStatus>({ state: "off", time: null });
+  const cloudsLayer = useRef<PictureLayer | null>(null);
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const mlRef = useRef<typeof import("maplibre-gl") | null>(null);
@@ -190,6 +193,8 @@ export function LiveMap() {
       nearbyLayer.current = null;
       radarLayer.current?.destroy();
       radarLayer.current = null;
+      cloudsLayer.current?.destroy();
+      cloudsLayer.current = null;
       placed.forEach((m) => m.remove());
       placed.clear();
       clusterMarkers.current.forEach((m) => m.remove());
@@ -301,9 +306,17 @@ export function LiveMap() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    if (!radarLayer.current) radarLayer.current = new RadarLayer(map, setRadar);
+    if (!radarLayer.current) radarLayer.current = new PictureLayer(map, RADAR, setRadar);
     radarLayer.current.set(radarOn);
   }, [ready, radarOn]);
+
+  // ---- clouds layer (v3 Phase 16): one NOAA GOES infrared picture of the current view
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    if (!cloudsLayer.current) cloudsLayer.current = new PictureLayer(map, CLOUDS, setClouds);
+    cloudsLayer.current.set(cloudsOn);
+  }, [ready, cloudsOn]);
 
   const select = useCallback((id: string | null) => {
     setSelected(id);
@@ -369,7 +382,7 @@ export function LiveMap() {
             items={[["now", "Now"], ["high", "High so far"], ["low", "Low so far"], ["change", "30-min change"]]} />
           <Seg label="Venue" value={venue} onChange={(v) => { setVenue(v); setSelected(null); }}
             items={[["all", "All"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"], ["robinhood", "Robinhood"]]} />
-          <LayersMenu nearby={nearbyOn} onNearby={setNearbyOn} radar={radarOn} onRadar={setRadarOn} />
+          <LayersMenu nearby={nearbyOn} onNearby={setNearbyOn} radar={radarOn} onRadar={setRadarOn} clouds={cloudsOn} onClouds={setCloudsOn} />
         </div>
       </div>
 
@@ -391,6 +404,18 @@ export function LiveMap() {
                 <span className="font-semibold text-[#8A4100]"> · not available right now; retrying</span>
               ) : radar.time ? (
                 ` · ${formatZulu(radar.time)}`
+              ) : (
+                " · loading"
+              )}
+            </p>
+          ) : null}
+          {clouds.state !== "off" ? (
+            <p data-testid="clouds-caption" data-state={clouds.state} className="text-[11.5px] text-text-2">
+              <span className="font-semibold text-ink">Clouds (satellite)</span>: a satellite picture of cloud tops (infrared), not an official measurement · NOAA nowCOAST, GOES East &amp; West
+              {clouds.state === "error" ? (
+                <span className="font-semibold text-[#8A4100]"> · not available right now; retrying</span>
+              ) : clouds.time ? (
+                ` · ${formatZulu(clouds.time)}`
               ) : (
                 " · loading"
               )}
@@ -642,11 +667,11 @@ function nearbyValue(r: NearbyStation, metric: Metric): string {
   return `${r.latest.temp.f_rounded}°`;
 }
 
-const SOON = ["Fronts", "Clouds (satellite)", "Buoys & coast"];
+const SOON = ["Fronts", "Buoys & coast"];
 
-/** "Layers": a disclosure with switches; only Nearby stations works today (v3 Phase 12 F). */
-function LayersMenu({ nearby, onNearby, radar, onRadar }: { nearby: boolean; onNearby: (on: boolean) => void; radar: boolean; onRadar: (on: boolean) => void }) {
-  const on = [nearby, radar].filter(Boolean).length;
+/** "Layers": a disclosure with switches: nearby stations, radar and clouds work; the rest are "Coming soon". */
+function LayersMenu({ nearby, onNearby, radar, onRadar, clouds, onClouds }: { nearby: boolean; onNearby: (on: boolean) => void; radar: boolean; onRadar: (on: boolean) => void; clouds: boolean; onClouds: (on: boolean) => void }) {
+  const on = [nearby, radar, clouds].filter(Boolean).length;
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -684,6 +709,10 @@ function LayersMenu({ nearby, onNearby, radar, onRadar }: { nearby: boolean; onN
           <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[7px] px-2 text-[13px] hover:bg-[#F1F4F1] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/50">
             <input type="checkbox" role="switch" checked={radar} onChange={(e) => onRadar(e.target.checked)} className="size-4 accent-[#0A6E69]" />
             Radar (rain)
+          </label>
+          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[7px] px-2 text-[13px] hover:bg-[#F1F4F1] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/50">
+            <input type="checkbox" role="switch" checked={clouds} onChange={(e) => onClouds(e.target.checked)} className="size-4 accent-[#0A6E69]" />
+            Clouds (satellite)
           </label>
           {SOON.map((n) => (
             <label key={n} className="flex min-h-9 items-center gap-2.5 rounded-[7px] px-2 text-[13px] text-muted-2">
