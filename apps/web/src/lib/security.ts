@@ -6,7 +6,9 @@
  * inline style attributes, so style-src needs 'unsafe-inline' too. Everything is same-origin
  * (fonts self-hosted, the browser only talks to this site's /api/* proxy) except the Premium
  * live map's basemap (v2 Phase 10 B5): OpenFreeMap styles, tiles, glyphs and sprites, and MapLibre
- * runs a same-origin module worker (worker-src; blob: for its fallbacks).
+ * runs a same-origin module worker (worker-src; blob: for its fallbacks). connect-src allows blob:
+ * for the clouds layer (v3 Phase 16): the page recolours NOAA's picture and MapLibre loads the
+ * result from a blob: URL the page itself made.
  */
 import { cspMode, hstsEnabled, hstsValue, indexingEnabled } from "./deploy";
 
@@ -34,7 +36,7 @@ export function contentSecurityPolicy(https: boolean, enforce = true): string {
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${map}`,
     "font-src 'self'",
-    `connect-src 'self' ${map}`,
+    `connect-src 'self' blob: ${map}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

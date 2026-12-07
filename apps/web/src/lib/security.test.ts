@@ -39,7 +39,7 @@ describe("security headers", () => {
   });
   it("allows the live map's basemap and worker, and nothing else outside", () => {
     const csp = contentSecurityPolicy(true);
-    expect(csp).toContain("connect-src 'self' https://tiles.openfreemap.org");
+    expect(csp).toContain("connect-src 'self' blob: https://tiles.openfreemap.org");
     expect(csp).toContain("img-src 'self' data: blob: https://tiles.openfreemap.org");
     expect(csp).toContain("worker-src 'self' blob:");
     expect(csp).toContain("script-src 'self' 'unsafe-inline'"); // no map host for scripts
