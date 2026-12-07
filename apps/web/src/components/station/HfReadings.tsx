@@ -1,5 +1,6 @@
 "use client";
 
+import { CsvDownload } from "@/components/CsvDownload";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { inFiveMinuteFeed } from "@/lib/coverage";
@@ -75,6 +76,7 @@ export function HfReadings({ stationId, tz }: { stationId: string; tz: string })
         </div>
         {showTable && latest ? (
           <div className="flex flex-wrap items-center gap-3">
+            <CsvDownload stationId={stationId} dataset="five-minute" what="5-minute readings, last 7 days" />
             <span
               data-testid="hf-latest"
               className={`font-mono text-[12.5px] ${delayed ? "font-semibold text-[#8A4100]" : "text-text-2"}`}

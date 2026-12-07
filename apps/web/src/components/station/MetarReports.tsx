@@ -1,5 +1,6 @@
 "use client";
 
+import { CsvDownload } from "@/components/CsvDownload";
 import { useState } from "react";
 
 import { formatLocalTime, formatZulu } from "@/lib/time";
@@ -41,10 +42,12 @@ const vis = (v: number | null) => (v === null ? "—" : `${v % 1 === 0 ? v.toFix
 
 export function MetarReports({
   data,
+  stationId,
   tz,
   failed,
 }: {
   data: MetarsResponse | null;
+  stationId: string;
   tz: string;
   failed: boolean;
 }) {
@@ -72,31 +75,34 @@ export function MetarReports({
             newest first
           </span>
         </div>
-        <div
-          role="group"
-          aria-label="METAR view"
-          className="flex rounded-[9px] bg-[#E7EAE6] p-[3px]"
-        >
-          {(
-            [
-              ["raw", "Raw"],
-              ["dec", "Decoded"],
-            ] as const
-          ).map(([k, t]) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={view === k}
-              onClick={() => setView(k)}
-              className={`min-h-10 cursor-pointer rounded-[7px] px-3 text-[13px] font-medium ${
-                view === k
-                  ? "bg-surface text-ink shadow-[0_1px_2px_rgba(16,26,28,.14)]"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <CsvDownload stationId={stationId} dataset="metars" what="METAR reports, last 7 days" />
+          <div
+            role="group"
+            aria-label="METAR view"
+            className="flex rounded-[9px] bg-[#E7EAE6] p-[3px]"
+          >
+            {(
+              [
+                ["raw", "Raw"],
+                ["dec", "Decoded"],
+              ] as const
+            ).map(([k, t]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={view === k}
+                onClick={() => setView(k)}
+                className={`min-h-10 cursor-pointer rounded-[7px] px-3 text-[13px] font-medium ${
+                  view === k
+                    ? "bg-surface text-ink shadow-[0_1px_2px_rgba(16,26,28,.14)]"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

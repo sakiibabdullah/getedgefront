@@ -259,7 +259,14 @@ async function ObservedSection({ sid, tz }: { sid: string; tz: string }) {
 
 async function MetarSection({ sid, tz }: { sid: string; tz: string }) {
   const metars = await getMetars(sid);
-  return <MetarReports data={metars.ok ? metars.data : null} tz={tz} failed={!metars.ok} />;
+  return (
+    <MetarReports
+      data={metars.ok ? metars.data : null}
+      stationId={sid}
+      tz={tz}
+      failed={!metars.ok}
+    />
+  );
 }
 
 async function ModelSection({ sid, name, tz }: { sid: string; name: string; tz: string }) {
