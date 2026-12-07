@@ -993,3 +993,49 @@ class EvolutionResponse(BaseModel):
     station_id: str
     source: str
     days: list[EvolutionDayOut]  # today and tomorrow
+
+
+# ---------------------------------------------------------------- v3 Phase 15: rain and snow
+
+
+class AmountOut(BaseModel):
+    inches: float | None  # None: missing; a trace is 0 with trace=True
+    trace: bool
+    shown: str  # "0.12", "T" or "missing"
+
+
+class PrecipTodayOut(BaseModel):
+    amount: AmountOut
+    reports: int  # routine METARs in the climate day so far
+    with_group: int
+    last_at: datetime | None
+    source: str
+
+
+class CliDayOut(BaseModel):
+    date: date
+    kind: str | None  # final | preliminary
+    issued_at: datetime
+    precip: AmountOut
+    snow: AmountOut | None  # None: the report has no snowfall table
+
+
+class MonthToDateOut(BaseModel):
+    through: date | None
+    ours: AmountOut  # sum of the CLI finals, day 1 .. through
+    days_counted: int
+    days_missing: list[date]
+    cli: AmountOut | None  # the CLI's own month to date for `through`
+    matches: bool | None
+
+
+class PrecipResponse(BaseModel):
+    generated_at: datetime
+    station_id: str
+    climate_date: date
+    today_metar: PrecipTodayOut
+    today_cli: CliDayOut | None  # the latest CLI for today (intraday), if any
+    yesterday_cli: CliDayOut | None  # the CLI final for yesterday
+    month_precip: MonthToDateOut
+    month_snow_cli: AmountOut | None  # the latest CLI's snowfall month to date
+    trace_rule: str
