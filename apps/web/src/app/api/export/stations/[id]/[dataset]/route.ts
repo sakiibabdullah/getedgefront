@@ -48,13 +48,14 @@ export async function GET(req: Request, ctx: RouteContext<"/api/export/stations/
   }
   const sid = id.toUpperCase();
   const csv = toCsv(dataset, data, { stationId: sid, params: new URLSearchParams(route.upstreamUrl.split("?")[1] ?? ""), generatedAt: now });
-  await countCsvDownload(v.user.id, day);
+  const used = await countCsvDownload(v.user.id, day);
   logJson("info", "csv download", { dataset: name });
   return new Response(csv, {
     headers: {
       ...NO_STORE,
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="edgefront-${sid}-${name}-${day}.csv"`,
+      "X-Downloads-Remaining": String(Math.max(0, CSV_PER_DAY - used)),
     },
   });
 } // prettier-ignore

@@ -39,7 +39,7 @@ export interface RenewalDeps {
   release(subId: string, periodEnd: Date): Promise<void>;
   markSent(subId: string, periodEnd: Date, now: Date): Promise<void>;
   emailOf(userId: string): Promise<string | null>;
-  send(to: string, renewsOn: Date, price: RenewalPrice): Promise<void>;
+  send(to: string, renewsOn: Date, price: RenewalPrice, subId: string): Promise<void>;
 }
 
 export interface RenewalReport {
@@ -87,7 +87,7 @@ export async function sendRenewalNotices(deps: RenewalDeps, now: Date): Promise<
       continue;
     }
     try {
-      await deps.send(to, renewsOn, price);
+      await deps.send(to, renewsOn, price, sub.id);
     } catch {
       await deps.release(sub.id, renewsOn);
       report.failed++;

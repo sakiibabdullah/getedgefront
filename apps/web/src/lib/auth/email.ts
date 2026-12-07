@@ -38,6 +38,7 @@ export async function sendEmail(email: Email): Promise<void> {
       subject: email.subject,
       html: email.html,
       text: email.text,
+      ...(email.replyTo ? { reply_to: email.replyTo } : {}),
     }),
     signal: AbortSignal.timeout(10_000),
   });

@@ -41,6 +41,9 @@ const arg = (name) => {
 };
 const key = process.env.STRIPE_SECRET_KEY ?? "";
 const LIVE = process.argv.includes("--live");
+// Pro + API is parked (owner, 2026-12-07): its product, price and portal entry are only set up
+// with --with-pro (and the site only offers it with PRO_API_ENABLED=true).
+const WITH_PRO = process.argv.includes("--with-pro");
 const mode = LIVE ? "live" : "test";
 if (!new RegExp(`^(sk|rk)_${mode}_`).test(key)) {
   console.error(
@@ -95,12 +98,14 @@ const product = await ensureProduct({
   name: "EdgeFront Premium",
   description: PRODUCT_DESCRIPTION,
 });
-// v3 Phase 17 part 2: its own product, so the portal can offer switching between the two.
-const proProduct = await ensureProduct({
-  key: PRO_PRODUCT_KEY,
-  name: "EdgeFront Pro + API",
-  description: `Everything in Premium, plus a read-only JSON API: up to 3 keys, 60 requests a minute and 50,000 a month.`,
-});
+// v3 Phase 17 part 2 (parked; --with-pro): its own product, so the portal can switch between them.
+const proProduct = WITH_PRO
+  ? await ensureProduct({
+      key: PRO_PRODUCT_KEY,
+      name: "EdgeFront Pro + API",
+      description: `Everything in Premium, plus a read-only JSON API: up to 3 keys, 60 requests a minute and 50,000 a month.`,
+    })
+  : null;
 
 // 2. Prices (found by lookup key; the amounts shown on the site are read from them): Premium
 // monthly ($20) and, from v3 Phase 17, annual ($200/yr).
@@ -148,23 +153,24 @@ const annual = await ensurePrice({
   product,
 });
 out.push(`STRIPE_PRICE_ID_ANNUAL=${annual.id}`);
-const pro = await ensurePrice({
-  lookupKey: LOOKUP_KEY_PRO,
-  amount: AMOUNT_PRO,
-  interval: "month",
-  nickname: "Pro + API monthly (USD)",
-  product: proProduct,
-});
-out.push(`STRIPE_PRICE_ID_PRO=${pro.id}`);
+const pro = proProduct
+  ? await ensurePrice({
+      lookupKey: LOOKUP_KEY_PRO,
+      amount: AMOUNT_PRO,
+      interval: "month",
+      nickname: "Pro + API monthly (USD)",
+      product: proProduct,
+    })
+  : null;
+if (pro) out.push(`STRIPE_PRICE_ID_PRO=${pro.id}`);
+else console.log("· Pro + API skipped (parked; add --with-pro to set it up)");
 
-// 3. Customer Portal: update card, invoices, cancel at period end, and (v3 Phase 17 part 2) switch
-// between Premium monthly, Premium annual and Pro + API. Owner's rules: monthly → annual and
-// Premium → Pro apply at once, charged now with a prorated credit for the unused time;
-// annual → monthly waits for the renewal (no refund). Stripe's portal can only delay changes by
-// two conditions, and "decreasing_item_amount" would also delay monthly → annual ($200/yr is
-// cheaper than 12 × $20), so only "shortening_interval" is set. Known gaps (docs/phase17-plan.md):
-// Pro → Premium monthly applies at once (the credit goes to the customer's Stripe balance, never
-// back to the card), and Premium annual → Pro waits for the annual renewal.
+// 3. Customer Portal: update card, invoices, cancel at period end, and switch between Premium
+// monthly and annual (Terms §5 "Changing plans"): monthly → annual applies at once, charged now
+// with the unused part of the month credited; annual → monthly waits for the end of the annual
+// period (no refund). "decreasing_item_amount" is not set: it would also delay monthly → annual
+// ($200/yr is cheaper than 12 × $20). With --with-pro, Pro + API is offered too; its switching
+// gaps are in docs/phase17-plan.md (parked with Pro).
 const portalFeatures = {
   customer_update: { enabled: false }, // the email is the account's; changed in EdgeFront only
   invoice_history: { enabled: true },
@@ -180,7 +186,7 @@ const portalFeatures = {
     default_allowed_updates: ["price"], // never quantity or promotion codes
     products: [
       { product: product.id, prices: [price.id, annual.id] },
-      { product: proProduct.id, prices: [pro.id] },
+      ...(proProduct && pro ? [{ product: proProduct.id, prices: [pro.id] }] : []),
     ],
     proration_behavior: "always_invoice",
     schedule_at_period_end: { conditions: [{ type: "shortening_interval" }] },

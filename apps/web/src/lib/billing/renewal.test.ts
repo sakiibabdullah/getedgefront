@@ -131,16 +131,29 @@ describe("annual renewal notice: sending", () => {
   });
 });
 
-describe("annual renewal notice: the email", () => {
-  const e = renewalNotice("a@example.org", "Dec 4, 2027", "$200 plus applicable tax", "https://getedgefront.com/account");
-  it("says it renews automatically, when, for how much, and how to cancel", () => {
+describe("annual renewal notice: the email (owner's copy, annual-plan-addendum.md §4)", () => {
+  const base = { renewsOn: "Dec 4, 2027", price: "$200.00", accountUrl: "https://getedgefront.com/account" };
+  it("renewal date, price plus tax, the card, how to cancel; replies go to support", () => {
+    const e = renewalNotice("a@example.org", { ...base, amountWithTax: "$214.00", card: "Visa ending 4242" });
     expect(e.kind).toBe("renewal_notice");
+    expect(e.replyTo).toBe("support@getedgefront.com");
     expect(e.subject).toBe("Your EdgeFront Premium annual plan renews on Dec 4, 2027");
-    expect(e.text).toContain("renews automatically on Dec 4, 2027 unless you cancel before then");
-    expect(e.text).toContain("charged $200 plus applicable tax for another year");
-    expect(e.text).toContain("Account → Manage billing");
-    expect(e.text).toContain("https://getedgefront.com/account");
+    expect(e.text).toBe([
+      "Hi,", "",
+      "Your EdgeFront Premium annual plan renews automatically on Dec 4, 2027. On that date we'll charge $200.00 plus applicable tax ($214.00 including tax) to your Visa ending 4242, unless you cancel before then.", "",
+      "To cancel or change plans: sign in and go to Account → Manage billing: https://getedgefront.com/account. If you cancel, you keep Premium until Dec 4, 2027 and won't be charged again.", "",
+      "Questions? Reply to this email or write to support@getedgefront.com.", "",
+      "EdgeFront · Terms: https://getedgefront.com/terms · Refund & Cancellation Policy: https://getedgefront.com/refund", "",
+      "You're receiving this because you have an annual subscription. It's a required notice, so there is no unsubscribe link.",
+    ].join("\n"));
+    expect(e.html).toContain("<strong>EdgeFront Premium annual plan renews automatically on Dec 4, 2027</strong>");
     expect(e.html).toContain('href="https://getedgefront.com/account"');
+    expect(e.html).toContain('href="https://getedgefront.com/refund"');
+    expect(e.html).toContain('href="mailto:support@getedgefront.com"');
+  });
+  it("without the card or the taxed total: no guess", () => {
+    const e = renewalNotice("a@example.org", { ...base, amountWithTax: null, card: null });
+    expect(e.text).toContain("charge $200.00 plus applicable tax to your payment method on file, unless");
   });
 }); // prettier-ignore
 

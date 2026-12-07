@@ -3,7 +3,9 @@ import { expect, type Page, test } from "@playwright/test";
 import { signUp, uniqueEmail, verify } from "./auth-helpers";
 
 // Pro + API back end (v3 Phase 17 part 2) against the local fake Stripe: plan, keys, the API,
-// limits headers, revocation and CSV downloads. The UI comes with the designs.
+// limits headers and revocation. Parked (owner, 2026-12-07): CI runs with PRO_API_ENABLED off and
+// checks that nothing of it is reachable; run with PRO_API_ENABLED=true (web server and tests) to
+// test the parked code.
 const ORIGIN = { origin: "http://localhost:3000" };
 const FAKE_STRIPE = process.env.E2E_FAKE_STRIPE_URL ?? "http://localhost:4466";
 
@@ -24,8 +26,28 @@ async function buyPro(page: Page, email: string) {
   await expect.poll(async () => (await accountState(page)).plan, { timeout: 20_000 }).toBe("pro");
 } // prettier-ignore
 
+test.describe("Pro + API parked (PRO_API_ENABLED off, the default)", () => {
+  test.skip(process.env.PRO_API_ENABLED === "true", "Pro + API is switched on here");
+
+  test("no Pro anywhere: API and key routes 404, checkout refuses the plan", async ({ page, request }, info) => {
+    expect((await request.get("/api/pro/v1/stations", { headers: { authorization: `Bearer efk_${"a".repeat(40)}` } })).status()).toBe(404);
+    expect((await request.get("/api/pro/v1/stations")).status()).toBe(404);
+    const email = uniqueEmail(info, "parked");
+    await signUp(page, "Parked Pro", email);
+    await verify(page, email);
+    expect((await page.request.get("/api/account/api-keys")).status()).toBe(404);
+    expect((await page.request.post("/api/account/api-keys", { data: { name: "x" }, headers: ORIGIN })).status()).toBe(404);
+    expect((await page.request.delete("/api/account/api-keys/abc", { headers: ORIGIN })).status()).toBe(404);
+    const checkout = await page.request.post("/api/billing/checkout", { data: { clickId: "parked-pro-1", plan: "pro" }, headers: ORIGIN });
+    expect(checkout.status()).toBe(400);
+    await page.goto("/pricing");
+    await expect(page.getByText(/Pro \+ API|\$49/)).toHaveCount(0);
+  }); // prettier-ignore
+});
+
 test.describe("Pro + API", () => {
   test.skip(!process.env.E2E_EMAIL_OUTBOX, "needs E2E_EMAIL_OUTBOX");
+  test.skip(process.env.PRO_API_ENABLED !== "true", "Pro + API is parked (PRO_API_ENABLED)");
 
   test("keys: create (shown once), use, count, limit of 3, revoke", async ({ page, request }, info) => {
     const email = uniqueEmail(info, "pro");
@@ -77,31 +99,5 @@ test.describe("Pro + API", () => {
     const fake = (await (await request.get(`${FAKE_STRIPE}/__by-email?email=${encodeURIComponent(email)}`)).json()) as { subscriptions: { id: string }[] };
     await request.post(`${FAKE_STRIPE}/__subscriptions/${fake.subscriptions[0]!.id}/end`);
     await expect.poll(async () => (await api("stations/KDFW/current", k2)).status(), { timeout: 20_000 }).toBe(403);
-  }); // prettier-ignore
-
-  test("CSV: Premium and Pro download, with sources; Free can't; free plan can't make keys", async ({ page, browser }, info) => {
-    await buyPro(page, uniqueEmail(info, "procsv"));
-    const csv = await page.request.get("/api/export/stations/KDFW/metars");
-    expect(csv.status()).toBe(200);
-    expect(csv.headers()["content-type"]).toContain("text/csv");
-    expect(csv.headers()["content-disposition"]).toMatch(/^attachment; filename="edgefront-KDFW-metars-\d{4}-\d{2}-\d{2}\.csv"$/);
-    const text = await csv.text();
-    expect(text).toMatch(/^# EdgeFront export: KDFW, METAR and SPECI reports, last 168 hours/);
-    expect(text.split("\r\n")[1]).toMatch(/^observed_at,report_type,temp_c,temp_f,/);
-    expect(text.split("\r\n").length).toBeGreaterThan(4);
-    for (const d of ["five-minute", "daily-summaries", "climate"]) {
-      expect((await page.request.get(`/api/export/stations/KDFW/${d}`)).status(), d).toBe(200);
-    }
-    expect((await page.request.get("/api/export/stations/KDFW/nope")).status()).toBe(404);
-    expect((await accountState(page)).csv.today).toBe(4);
-
-    const free = await (await browser.newContext()).newPage();
-    const email = uniqueEmail(info, "freecsv");
-    await signUp(free, "Free Reader", email);
-    await verify(free, email);
-    expect((await free.request.get("/api/export/stations/KDFW/metars")).status()).toBe(403);
-    expect((await accountState(free)).plan).toBe("free");
-    const key = await free.request.post("/api/account/api-keys", { data: { name: "x" }, headers: ORIGIN });
-    expect(key.status()).toBe(403);
   }); // prettier-ignore
 });
