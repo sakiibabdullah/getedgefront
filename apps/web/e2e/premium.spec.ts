@@ -695,9 +695,22 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
     const urls = recordRequests(page);
     await page.goto("/map");
     await expect(page.getByTestId("map-list").getByRole("button")).toHaveCount(28, { timeout: 15_000 });
+    // the map's own state: markers placed and base layers drawn (never blanked by the menu or a layer)
+    const mapState = () => page.getByTestId("map-canvas").evaluate((el) => {
+      const m = (el as HTMLElement & { __efMap: { isStyleLoaded(): boolean; getStyle(): { layers: { id: string }[] } } }).__efMap;
+      return { markers: el.querySelectorAll(".maplibregl-marker").length, base: m.getStyle().layers.filter((l) => !l.id.startsWith("ef-")).length };
+    });
+    await expect(page.getByTestId("map-loading")).toHaveCount(0, { timeout: 20_000 }); // a placeholder, never an empty box, until then
+    const loaded = await mapState();
+    expect(loaded.markers).toBeGreaterThan(0);
+    expect(loaded.base).toBeGreaterThan(0);
     const layers = page.getByRole("button", { name: /Layers/ });
     await layers.click();
+    expect(await mapState()).toEqual(loaded);
+    // every row of the menu on one line
+    for (const row of await page.getByTestId("map-layers").locator("label").all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(40);
     await page.getByTestId("map-layers").getByRole("switch", { name: "Clouds (satellite)" }).check();
+    expect(await mapState()).toEqual(loaded);
     await expect(layers).toContainText("2 on");
     await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-clouds", "on");
     const caption = page.getByTestId("clouds-caption");
@@ -716,10 +729,43 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
       });
       if (order.includes("ef-radar-layer")) expect(order.indexOf("ef-clouds-layer")).toBeLessThan(order.indexOf("ef-radar-layer"));
     }
+    // both captions, one line each, under the map
+    const captions = page.getByTestId("layer-captions");
+    await expect(captions.getByTestId("radar-caption")).toBeVisible();
+    await expect(captions.getByTestId("clouds-caption")).toBeVisible();
+    if (info.project.name === "desktop-1440") for (const c of ["radar-caption", "clouds-caption"]) expect((await captions.getByTestId(c).boundingBox())!.height).toBeLessThanOrEqual(20);
+    expect((await mapState()).markers).toBe(loaded.markers);
     await page.getByTestId("map-layers").getByRole("switch", { name: "Clouds (satellite)" }).uncheck();
     await expect(caption).toHaveCount(0);
+    expect(await mapState()).toEqual(loaded);
     await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-clouds", "off");
     await axe(page, "map clouds");
+  }); // prettier-ignore
+
+  test("phone: the tab rows scroll sideways on one line; how to read the map is closed", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await blockOpenFreeMap(page);
+    await page.goto("/map");
+    await expect(page.getByTestId("map-list").getByRole("button")).toHaveCount(28, { timeout: 15_000 });
+    for (const name of ["Show", "Venue"]) {
+      const group = page.getByRole("group", { name, exact: true });
+      const buttons = await group.getByRole("button").all();
+      const tops = await Promise.all(buttons.map(async (b) => Math.round((await b.boundingBox())!.y)));
+      expect(new Set(tops).size, name).toBe(1); // one row
+    }
+    const how = page.getByTestId("map-how-to-read");
+    if (info.project.name === "phone-375") {
+      await expect(how).not.toHaveAttribute("open");
+      await expect(how.getByText(/^Marker colour = /)).toBeHidden();
+      await how.getByText("How to read the map").click();
+      await expect(how.getByText(/^Marker colour = /)).toBeVisible();
+      // the last tab can be scrolled to
+      await page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: "30-min change" }).click();
+      await expect(page.getByTestId("map-legend")).toHaveAttribute("data-metric", "change");
+    } else {
+      await expect(how).toBeHidden();
+      await expect(page.getByText(/^Marker colour = /).filter({ visible: true })).toHaveCount(1);
+    }
   }); // prettier-ignore
 });
 
