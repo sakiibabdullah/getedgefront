@@ -60,6 +60,9 @@ const PREMIUM_ROUTES = [
   `/api/premium/stations/KDFW/radar/frame?t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
 ];
 
+/** Premium routes whose data comes straight from NOAA (nowCOAST, WPC, NDBC), not our API. */
+const NOAA_ROUTE = /\/(radar|clouds|fronts|buoys)(\/|\?|$)/;
+
 /** Strings that only appear in 5-minute data (never in the free METAR rendering). */
 // ("hfmetar" alone is allowed: the public /status block of the status strip is named so.)
 const PREMIUM_MARKERS = [
@@ -148,7 +151,13 @@ test.describe("gating and leaks", () => {
     await expectNoPremiumInHtml(page.request);
     for (const r of PREMIUM_ROUTES) {
       const res = await page.request.get(r);
-      expect(res.status(), r).toBe(200);
+      // Routes that fetch from NOAA may honestly answer "upstream unavailable" when NOAA is slow
+      // or down (a CI run saw tgftp time out); what matters here is that Premium is never refused.
+      if (NOAA_ROUTE.test(r) && res.status() === 502) {
+        expect(await res.json(), r).toEqual({ error: "upstream_unavailable" });
+      } else {
+        expect(res.status(), r).toBe(200);
+      }
       expect(res.headers()["cache-control"]).toBe("private, no-store");
     }
     expect((await page.request.get("/api/premium/stations/KDFW/hf?hours=5")).status()).toBe(400);
