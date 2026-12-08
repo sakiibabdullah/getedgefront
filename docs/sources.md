@@ -97,3 +97,22 @@ domain)".
 
 **Upgrade path** if OpenFreeMap becomes unreliable: a self-hosted Protomaps file on S3 (Q32).
 
+
+## sea-breeze panel
+
+**Checked:** 2026-12-08. Station page, Premium, coastal stations only (`data/sea_breeze.json`,
+built by `tools/build_sea_breeze.py`).
+
+**NOAA NDBC realtime files** (`https://www.ndbc.noaa.gov/data/realtime2/{ID}.txt`): the water
+station's last ~45 days, newest first. NOAA data, public domain; NOAA's own stations only (NDBC,
+NOS/CO-OPS, PORTS, NWS), as on the map's buoys layer. NDBC's one-file summary (`latest_obs.txt`)
+leaves out sea and air temperature for NOS stations, so the panel reads the station's own file:
+one request per water station every 10 minutes at most, shared by every user, with the EdgeFront
+User-Agent.
+
+**Natural Earth** v5.1.2, 1:10m land and lakes (<https://www.naturalearthdata.com/about/terms-of-use/>):
+"All versions of Natural Earth raster + vector map data found on this website are in the public
+domain. You may use the maps in any manner, including modifying the content and design,
+electronic dissemination, and offset printing." "No permission is needed to use Natural Earth.
+Crediting the authors is unnecessary." Used once, offline, to compute each station's water share
+by wind direction; the panel names it anyway.
