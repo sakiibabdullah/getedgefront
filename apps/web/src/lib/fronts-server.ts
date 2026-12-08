@@ -14,7 +14,7 @@ export async function latestFronts(now: number): Promise<Fronts> {
     const res = await fetch(FRONTS_URL, {
       cache: "no-store",
       headers: { "User-Agent": RADAR_UA },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(15_000), // tgftp can be slow (a CI run saw > 8 s)
     });
     if (!res.ok) throw new Error(String(res.status));
     const fronts = parseFronts(await res.text(), now);

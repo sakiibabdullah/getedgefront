@@ -306,7 +306,7 @@ function Evolution({ d, high, off, zone }: { d: EvolutionResponse; high: number 
           {ticks.map((v) => (
             <g key={v}>
               <path d={`M${L} ${y(v)} H${R}`} stroke={C.grid} />
-              <text x={L - 10} y={y(v) + 4} textAnchor="end" fontFamily="JetBrains Mono" fontSize="11" fill={C.axis}>{v}°</text>
+              <text x={L - 10} y={y(v) + 4} textAnchor="end" className="font-mono" fontSize="11" fill={C.axis}>{v}°</text>
             </g>
           ))}
           {high !== null ? (
@@ -319,7 +319,7 @@ function Evolution({ d, high, off, zone }: { d: EvolutionResponse; high: number 
           {pts.map((p, i) => (
             <g key={p.issued_at}>
               <circle cx={x(i)} cy={y(p.value_f)} r="4.5" fill={C.teal} />
-              <text x={x(i)} y={y(p.value_f) - 10} textAnchor="middle" fontFamily="JetBrains Mono" fontSize="11.5" fontWeight="600" fill={C.ink}>{Math.round(p.value_f)}°</text>
+              <text x={x(i)} y={y(p.value_f) - 10} textAnchor="middle" className="font-mono" fontSize="11.5" fontWeight="600" fill={C.ink}>{Math.round(p.value_f)}°</text>
               {pts.length <= 12 || i % Math.ceil(pts.length / 10) === 0 ? (
                 <text x={x(i)} y={H - 12} textAnchor="middle" fontSize="10.5" fill={C.axis}>{when(p.issued_at)}</text>
               ) : null}
