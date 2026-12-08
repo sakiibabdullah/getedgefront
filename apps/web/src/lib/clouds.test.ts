@@ -39,3 +39,16 @@ describe("clouds layer (v3 Phase 16)", () => {
     expect(Object.fromEntries(u.searchParams)).toMatchObject({ layers: "goes_longwave_imagery", srs: "EPSG:3857", transparent: "true", time: "2026-12-07T14:20:00.000Z" });
   }); // prettier-ignore
 });
+
+describe("sunAltitude", () => {
+  it("matches known sun heights within a degree or two", async () => {
+    const { sunAltitude } = await import("./clouds");
+    // Equinox noon at Greenwich, on the equator: the sun nearly overhead.
+    expect(sunAltitude(0, 0, Date.parse("2026-03-20T12:07:00Z"))).toBeGreaterThan(88);
+    // Los Angeles, 2026-12-08: local noon (~19:50Z) about 33° up (90 − 33.9 − 22.8); midnight well below.
+    expect(
+      Math.abs(sunAltitude(33.94, -118.39, Date.parse("2026-12-08T19:50:00Z")) - 33.3),
+    ).toBeLessThan(1.5);
+    expect(sunAltitude(33.94, -118.39, Date.parse("2026-12-09T07:50:00Z"))).toBeLessThan(-60);
+  });
+});

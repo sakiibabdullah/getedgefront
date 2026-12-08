@@ -357,3 +357,13 @@ export interface RadarResponse {
   km_per_px: number;
   source: string;
 }
+
+/** v3 Phase 16: the station page's satellite loop. */
+export interface CloudLoopResponse {
+  station_id: string;
+  frames: string[]; // ISO times, oldest first
+  sun: number[]; // the sun's height (°) at the station for each frame
+  bbox: [number, number, number, number];
+  km_per_px: number;
+  source: { ir: string; vis: string };
+}

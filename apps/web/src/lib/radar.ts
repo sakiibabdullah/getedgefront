@@ -32,8 +32,8 @@ export function parseTimes(xml: string): number[] {
 
 /** 12 frames, oldest first: the newest time, then the nearest available time to each 5-minute
  * step back from it. Steps with no time within 3 minutes are skipped (a gap, not a repeat). */
-export function pickFrames(times: number[], now: number, frames = FRAMES, stepMin = STEP_MIN): number[] {
-  const usable = times.filter((t) => t <= now && t >= now - 3 * 3600_000).sort((a, b) => a - b);
+export function pickFrames(times: number[], now: number, frames = FRAMES, stepMin = STEP_MIN, windowMs = 3 * 3600_000): number[] {
+  const usable = times.filter((t) => t <= now && t >= now - windowMs).sort((a, b) => a - b);
   if (!usable.length) return [];
   const newest = usable[usable.length - 1]!;
   const out: number[] = [];
@@ -50,21 +50,26 @@ export function pickFrames(times: number[], now: number, frames = FRAMES, stepMi
 
 /** West, south, east, north around a station, wide enough for the 800×420 picture, with the
  * longitude span stretched by 1/cos(lat) so 1 px is the same distance both ways. */
-export function bbox(lat: number, lon: number): { box: [number, number, number, number]; kmPerPx: number } {
-  const kmPerPx = (2 * HALF_HEIGHT_KM) / HEIGHT;
-  const dLat = HALF_HEIGHT_KM / KM_PER_DEG_LAT;
+export function bbox(lat: number, lon: number, halfKm = HALF_HEIGHT_KM): { box: [number, number, number, number]; kmPerPx: number } {
+  const kmPerPx = (2 * halfKm) / HEIGHT;
+  const dLat = halfKm / KM_PER_DEG_LAT;
   const dLon = (kmPerPx * WIDTH) / 2 / (KM_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180));
   const r = (v: number) => Math.round(v * 10_000) / 10_000;
   return { box: [r(lon - dLon), r(lat - dLat), r(lon + dLon), r(lat + dLat)], kmPerPx };
 } // prettier-ignore
 
 /** WMS 1.1.1 GetMap (EPSG:4326, lon/lat axis order) for one frame, transparent PNG. */
-export function frameUrl(box: [number, number, number, number], time: number): string {
+export function frameUrl(
+  box: [number, number, number, number],
+  time: number,
+  wms = RADAR_WMS,
+  layer = RADAR_LAYER,
+): string {
   const q = new URLSearchParams({
     service: "WMS",
     version: "1.1.1",
     request: "GetMap",
-    layers: RADAR_LAYER,
+    layers: layer,
     styles: "",
     srs: "EPSG:4326",
     bbox: box.join(","),
@@ -74,14 +79,18 @@ export function frameUrl(box: [number, number, number, number], time: number): s
     transparent: "true",
     time: new Date(time).toISOString(),
   });
-  return `${RADAR_WMS}?${q.toString()}`;
+  return `${wms}?${q.toString()}`;
 }
 
-/** A frame time the browser may ask for: an ISO instant within the last 3 hours. */
-export function validFrameTime(raw: string | null, now: number): number | null {
+/** A frame time the browser may ask for: an ISO instant within the last 3 hours (or `maxAgeMs`). */
+export function validFrameTime(
+  raw: string | null,
+  now: number,
+  maxAgeMs = 3 * 3600_000,
+): number | null {
   if (!raw || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(raw)) return null;
   const t = Date.parse(raw);
-  return Number.isFinite(t) && t <= now + 60_000 && t >= now - 3 * 3600_000 ? t : null;
+  return Number.isFinite(t) && t <= now + 60_000 && t >= now - maxAgeMs ? t : null;
 }
 
 // ---------------------------------------------------------------- live map layer (v3 Phase 15)

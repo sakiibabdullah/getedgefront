@@ -133,7 +133,7 @@ function Loop({ d, tz }: { d: RadarResponse; tz: string }) {
             <text x={W / 2 + 4} y={H / 2 - r25 - 6} fontSize="11" fill="#56625F">25 km</text>
             <text x={W / 2 + 4} y={H / 2 - r50 - 6} fontSize="11" fill="#56625F">50 km</text>
             <rect x={W / 2 - 22} y={H / 2 - 12} width="44" height="24" rx="12" fill="#101A1C" />
-            <text x={W / 2} y={H / 2 + 4} textAnchor="middle" fontFamily="JetBrains Mono" fontSize="11" fontWeight="700" fill="#FFFFFF">{d.station_id}</text>
+            <text x={W / 2} y={H / 2 + 4} textAnchor="middle" className="font-mono" fontSize="11" fontWeight="700" fill="#FFFFFF">{d.station_id}</text>
           </svg>
         </div>
         <div className="absolute top-3 left-3 rounded-[6px] bg-white/90 px-2 py-1 font-mono text-[12px] font-semibold" data-testid="radar-time">{label}</div>

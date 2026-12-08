@@ -40,6 +40,9 @@ const PREMIUM_ROUTES = [
   "/api/premium/stations/KDFW/forecast/evolution",
   // v3 Phase 15
   "/api/premium/stations/KDFW/precip",
+  // v3 Phase 16 page: the satellite loop (frame times, and one infrared frame from 30 minutes ago)
+  "/api/premium/stations/KDFW/clouds",
+  `/api/premium/stations/KDFW/clouds/frame?t=${new Date(Date.now() - 1_800_000).toISOString().slice(0, 19)}Z&kind=ir`,
   // v3 Phase 16 page: the sea-breeze panel (coastal stations only)
   "/api/premium/stations/KLAX/sea-breeze",
   // v3 Phase 15 live map: the radar layer (newest time, and the picture of a view)
@@ -1069,5 +1072,56 @@ test.describe("sea-breeze panel (v3 Phase 16)", () => {
     expect(body.water_share).toHaveLength(36);
     expect(body.wind.length).toBeGreaterThan(100);
     await axe(page, "sea breeze premium");
+  }); // prettier-ignore
+});
+
+test.describe("satellite loop (v3 Phase 16)", () => {
+  test("signed out: a locked teaser, no Premium requests", async ({ page }) => {
+    const urls = recordRequests(page);
+    await page.goto("/station/KDFW");
+    const sat = page.getByTestId("satellite");
+    await sat.scrollIntoViewIfNeeded();
+    await expect(sat.getByRole("heading", { level: 2, name: "Satellite" })).toBeVisible();
+    await expect(page.getByTestId("satellite-locked")).toContainText("Satellite is Premium");
+    await expect(page.getByTestId("cloud-loop")).toHaveCount(0);
+    expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+    await axe(page, "satellite signed-out");
+  }); // prettier-ignore
+
+  test("Premium: 12 frames 15 minutes apart, infrared and visible, play/pause, captioned", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await page.goto("/station/KDFW");
+    const sat = page.getByTestId("satellite");
+    await sat.scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("cloud-source")).toContainText("Satellite: NOAA nowCOAST, GOES East & West infrared and visible imagery");
+    await expect(page.getByTestId("cloud-source")).toContainText("a picture of clouds, not an official observation");
+    const body = await (await page.request.get("/api/premium/stations/KDFW/clouds")).json();
+    if (!body.frames) return; // NOAA unreachable: the route answered 502 and the page says so
+    expect(body.frames.length).toBeGreaterThanOrEqual(10);
+    expect(body.frames.length).toBeLessThanOrEqual(12);
+    expect(body.sun).toHaveLength(body.frames.length);
+    const steps = body.frames.slice(1).map((t: string, i: number) => (Date.parse(t) - Date.parse(body.frames[i])) / 60_000);
+    for (const m of steps) expect(m % 15 === 0 || Math.abs(m - 15) <= 3).toBe(true);
+    const loop = page.getByTestId("cloud-loop");
+    await expect(loop).toBeVisible();
+    // the page starts on visible by day and on infrared at night
+    await expect(loop).toHaveAttribute("data-kind", body.sun.at(-1) >= 10 ? "vis" : "ir");
+    await expect(page.getByTestId("cloud-time")).toContainText("· latest");
+    await expect(loop.getByRole("group", { name: "Satellite frame" }).getByRole("button")).toHaveCount(body.frames.length);
+    await loop.getByRole("button", { name: "Infrared (day and night)" }).click();
+    await expect(loop).toHaveAttribute("data-kind", "ir");
+    await expect(page.getByTestId("cloud-summary")).toContainText(/infrared shows cloud over \d+% of the area within 50 km of KDFW/, { timeout: 20_000 });
+    await loop.getByRole("button", { name: "Visible (daytime)" }).click();
+    await expect(loop).toHaveAttribute("data-kind", "vis");
+    await page.getByTestId("cloud-play").click();
+    await expect(page.getByTestId("cloud-play")).toHaveText("Pause");
+    await expect(page.getByTestId("cloud-summary")).toContainText("Playing");
+    await page.getByTestId("cloud-play").click();
+    await loop.getByRole("button", { name: /^Frame / }).first().click();
+    await expect(page.getByTestId("cloud-time")).not.toContainText("latest");
+    const png = await page.request.get(`/api/premium/stations/KDFW/clouds/frame?t=${encodeURIComponent(body.frames[0])}&kind=ir`);
+    if (png.ok()) expect(png.headers()["content-type"]).toBe("image/png");
+    expect((await page.request.get(`/api/premium/stations/KDFW/clouds/frame?t=${encodeURIComponent(body.frames[0])}&kind=xx`)).status()).toBe(400);
+    await axe(page, "satellite premium");
   }); // prettier-ignore
 });
