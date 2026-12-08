@@ -10,8 +10,8 @@ COPY apps/web/package.json apps/web/package.json
 RUN pnpm install --frozen-lockfile --filter @edgefront/web...
 COPY apps/web apps/web
 # Registry copies for the build (scripts/gen-stations.mjs; the build never needs the API):
-# stations (generateStaticParams + the 404 check), neighbours (v3 Phase 12), venue mapping.
-COPY data/stations.yaml data/nearby.yaml data/venues.json data/
+# stations (generateStaticParams + the 404 check), neighbours (v3 Phase 12), venue mapping, sea-breeze table (v3 Phase 16).
+COPY data/stations.yaml data/nearby.yaml data/venues.json data/sea_breeze.json data/
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @edgefront/web build
 
