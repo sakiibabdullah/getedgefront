@@ -195,11 +195,13 @@ export class PictureLayer {
         return;
       }
       this.map.addSource(this.sourceId, { type: "image", url: this.url, coordinates: this.coords });
-      // under the base map's place names, above its land and water; clouds under the radar
+      // above the base map's land and water, under its place names; bottom to top:
+      // clouds, radar, fronts (v3 Phase 16)
       const layers = this.map.getStyle().layers ?? [];
       const before =
         (this.cfg.key === "clouds" && layers.find((l) => l.id === "ef-radar-layer")?.id) ||
-        layers.find((l) => l.type === "symbol")?.id;
+        layers.find((l) => l.id.startsWith("ef-fronts"))?.id ||
+        layers.find((l) => l.type === "symbol" && !l.id.startsWith("ef-"))?.id;
       this.map.addLayer(
         { id: this.layerId, type: "raster", source: this.sourceId, paint: { "raster-opacity": this.cfg.opacity, "raster-fade-duration": 0 } },
         before,

@@ -43,6 +43,8 @@ const PREMIUM_ROUTES = [
   // v3 Phase 15 live map: the radar layer (newest time, and the picture of a view)
   "/api/premium/map/radar",
   `/api/premium/map/radar/image?bbox=-100,30,-95,35&w=400&h=300&t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
+  // v3 Phase 16 live map: the fronts layer (WPC surface analysis as GeoJSON)
+  "/api/premium/map/fronts",
   // v3 Phase 16 live map: the clouds layer (newest time, and the picture of a view)
   "/api/premium/map/clouds",
   `/api/premium/map/clouds/image?bbox=-100,30,-95,35&w=400&h=300&t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
@@ -628,7 +630,8 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
     await expect(menu.getByRole("switch", { name: "Nearby stations" })).toBeChecked();
     await expect(menu.getByRole("switch", { name: "Radar (rain)" })).not.toBeChecked();
     await expect(menu.getByRole("switch", { name: "Clouds (satellite)" })).not.toBeChecked();
-    for (const n of ["Fronts", "Buoys & coast"]) await expect(menu.getByRole("switch", { name: `${n} Coming soon` })).toBeDisabled();
+    await expect(menu.getByRole("switch", { name: "Fronts" })).not.toBeChecked();
+    for (const n of ["Buoys & coast"]) await expect(menu.getByRole("switch", { name: `${n} Coming soon` })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(layers).toBeFocused();
@@ -740,6 +743,47 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
     expect(await mapState()).toEqual(loaded);
     await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-clouds", "off");
     await axe(page, "map clouds");
+  }); // prettier-ignore
+
+  test("fronts layer: WPC's analysis as lines, symbols, H and L, over the radar, captioned, off again", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await blockOpenFreeMap(page);
+    await page.goto("/map");
+    await expect(page.getByTestId("map-list").getByRole("button")).toHaveCount(28, { timeout: 15_000 });
+    await expect(page.getByTestId("map-loading")).toHaveCount(0, { timeout: 20_000 });
+    const layers = page.getByRole("button", { name: /Layers/ });
+    await layers.click();
+    await page.getByTestId("map-layers").getByRole("switch", { name: "Fronts" }).check();
+    await expect(layers).toContainText("2 on");
+    await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-fronts", "on");
+    const caption = page.getByTestId("fronts-caption");
+    await expect(caption).toContainText("Fronts: the latest surface analysis (every 3 hours), not a forecast · NOAA/NWS Weather Prediction Center");
+    // NOAA reachable: the analysis is drawn and the caption shows its time; otherwise it says so
+    await expect(caption).toHaveAttribute("data-state", /^(ok|error)$/, { timeout: 20_000 });
+    const efLayers = () => page.getByTestId("map-canvas").evaluate((el) => {
+      const m = (el as HTMLElement & { __efMap: { getStyle(): { layers: { id: string }[] } } }).__efMap;
+      return m.getStyle().layers.map((l) => l.id).filter((id) => id.startsWith("ef-"));
+    });
+    if ((await caption.getAttribute("data-state")) === "ok") {
+      await expect(caption).toContainText(/ · analysis \d{2}:\d{2}Z$/);
+      await expect(page.getByTestId("fronts-legend")).toContainText("cold");
+      await expect(page.getByTestId("fronts-legend")).toContainText("pressure in hPa");
+      expect(await efLayers()).toEqual(expect.arrayContaining(["ef-fronts-line", "ef-fronts-teeth", "ef-fronts-centres"]));
+      const body = await (await page.request.get("/api/premium/map/fronts")).json();
+      expect(body.source).toBe("NOAA/NWS Weather Prediction Center surface analysis");
+      expect(body.geojson.features.some((f: { geometry: { type: string } }) => f.geometry.type === "LineString")).toBe(true);
+      // with the radar on: the radar under the fronts
+      await page.getByTestId("map-layers").getByRole("switch", { name: "Radar (rain)" }).check();
+      await expect(page.getByTestId("radar-caption")).toHaveAttribute("data-state", /^(ok|error)$/, { timeout: 20_000 });
+      const order = await efLayers();
+      if (order.includes("ef-radar-layer")) expect(order.indexOf("ef-radar-layer")).toBeLessThan(order.indexOf("ef-fronts-line"));
+      await page.getByTestId("map-layers").getByRole("switch", { name: "Radar (rain)" }).uncheck();
+    }
+    await page.getByTestId("map-layers").getByRole("switch", { name: "Fronts" }).uncheck();
+    await expect(caption).toHaveCount(0);
+    await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-fronts", "off");
+    expect((await efLayers()).filter((id) => id.startsWith("ef-fronts"))).toEqual([]);
+    await axe(page, "map fronts");
   }); // prettier-ignore
 
   test("phone: the tab rows scroll sideways on one line; how to read the map is closed", async ({ page }, info) => {

@@ -35,6 +35,7 @@ import { useNow } from "@/lib/hooks";
 import { UpstreamDown } from "../states";
 import { MapSkeletonFill } from "./MapSkeleton";
 import { NearbyLayer } from "./nearbyLayer";
+import { FRONT_COLORS, FrontsLayer } from "./frontsLayer";
 import { CLOUDS, PictureLayer, type PictureStatus, RADAR } from "./pictureLayer";
 
 /**
@@ -103,6 +104,9 @@ export function LiveMap() {
   const [cloudsOn, setCloudsOn] = useState(false);
   const [clouds, setClouds] = useState<PictureStatus>({ state: "off", time: null });
   const cloudsLayer = useRef<PictureLayer | null>(null);
+  const [frontsOn, setFrontsOn] = useState(false);
+  const [fronts, setFronts] = useState<PictureStatus>({ state: "off", time: null });
+  const frontsLayer = useRef<FrontsLayer | null>(null);
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const mlRef = useRef<typeof import("maplibre-gl") | null>(null);
@@ -195,6 +199,8 @@ export function LiveMap() {
       radarLayer.current = null;
       cloudsLayer.current?.destroy();
       cloudsLayer.current = null;
+      frontsLayer.current?.destroy();
+      frontsLayer.current = null;
       placed.forEach((m) => m.remove());
       placed.clear();
       clusterMarkers.current.forEach((m) => m.remove());
@@ -318,6 +324,14 @@ export function LiveMap() {
     cloudsLayer.current.set(cloudsOn);
   }, [ready, cloudsOn]);
 
+  // ---- fronts layer (v3 Phase 16): WPC's latest surface analysis, drawn on the map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    if (!frontsLayer.current) frontsLayer.current = new FrontsLayer(map, setFronts);
+    frontsLayer.current.set(frontsOn);
+  }, [ready, frontsOn]);
+
   const select = useCallback((id: string | null) => {
     setSelected(id);
     const map = mapRef.current;
@@ -382,7 +396,7 @@ export function LiveMap() {
             items={[["now", "Now"], ["high", "High so far"], ["low", "Low so far"], ["change", "30-min change"]]} />
           <Seg label="Venue" value={venue} onChange={(v) => { setVenue(v); setSelected(null); }}
             items={[["all", "All"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"], ["robinhood", "Robinhood"]]} />
-          <LayersMenu nearby={nearbyOn} onNearby={setNearbyOn} radar={radarOn} onRadar={setRadarOn} clouds={cloudsOn} onClouds={setCloudsOn} />
+          <LayersMenu nearby={nearbyOn} onNearby={setNearbyOn} radar={radarOn} onRadar={setRadarOn} clouds={cloudsOn} onClouds={setCloudsOn} fronts={frontsOn} onFronts={setFrontsOn} />
         </div>
       </div>
 
@@ -397,7 +411,7 @@ export function LiveMap() {
             ) : null}
             {sel ? <Panel st={sel} metric={metric} now={now} onClose={closePanel} nearby={nbRows} notice={nearbyOn && nb.data?.station_id === sel.station_id ? nb.data.notice : null} /> : null}
           </div>
-          {radar.state !== "off" || clouds.state !== "off" ? (
+          {radar.state !== "off" || clouds.state !== "off" || fronts.state !== "off" ? (
             <div className="flex flex-col gap-1" data-testid="layer-captions">
               {radar.state !== "off" ? (
                 <p data-testid="radar-caption" data-state={radar.state} className="text-[11.5px] text-text-2">
@@ -423,6 +437,19 @@ export function LiveMap() {
                   )}
                 </p>
               ) : null}
+              {fronts.state !== "off" ? (
+                <p data-testid="fronts-caption" data-state={fronts.state} className="text-[11.5px] text-text-2">
+                  <span className="font-semibold text-ink">Fronts</span>: the latest surface analysis (every 3 hours), not a forecast · NOAA/NWS Weather Prediction Center
+                  {fronts.state === "error" ? (
+                    <span className="font-semibold text-[#8A4100]"> · not available right now; retrying</span>
+                  ) : fronts.time ? (
+                    ` · analysis ${formatZulu(fronts.time)}`
+                  ) : (
+                    " · loading"
+                  )}
+                </p>
+              ) : null}
+              {fronts.state === "ok" ? <FrontsLegend /> : null}
             </div>
           ) : null}
           {metric === "change" ? (
@@ -674,14 +701,40 @@ function nearbyValue(r: NearbyStation, metric: Metric): string {
   return `${r.latest.temp.f_rounded}°`;
 }
 
-const SOON = ["Fronts", "Buoys & coast"];
+const SOON = ["Buoys & coast"];
+
+/** The fronts symbols, as drawn on the map (frontsLayer.ts). */
+function FrontsLegend() {
+  const C = FRONT_COLORS;
+  const tri = (x: number, c: string) => <path d={`M${x - 4} 8 L${x} 3 L${x + 4} 8 Z`} fill={c} />;
+  const half = (x: number, c: string, down = false) => <path d={down ? `M${x - 4} 8 A4 4 0 0 0 ${x + 4} 8 Z` : `M${x - 4} 8 A4 4 0 0 1 ${x + 4} 8 Z`} fill={c} />;
+  const items: [string, () => React.ReactNode][] = [
+    ["cold", () => <>{<line x1="1" y1="8" x2="27" y2="8" stroke={C.cold} strokeWidth="2" />}{tri(8, C.cold)}{tri(20, C.cold)}</>],
+    ["warm", () => <>{<line x1="1" y1="8" x2="27" y2="8" stroke={C.warm} strokeWidth="2" />}{half(8, C.warm)}{half(20, C.warm)}</>],
+    ["stationary", () => <>{<line x1="1" y1="8" x2="27" y2="8" stroke={C.warm} strokeWidth="2" />}{<line x1="1" y1="8" x2="14" y2="8" stroke={C.cold} strokeWidth="2" />}{tri(8, C.cold)}{half(20, C.warm, true)}</>],
+    ["occluded", () => <>{<line x1="1" y1="8" x2="27" y2="8" stroke={C.occluded} strokeWidth="2" />}{tri(8, C.occluded)}{half(20, C.occluded)}</>],
+    ["trough", () => <line x1="1" y1="8" x2="27" y2="8" stroke={C.trough} strokeWidth="1.6" strokeDasharray="4 3" />],
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-text-2" data-testid="fronts-legend">
+      {items.map(([label, icon]) => (
+        <span key={label} className="inline-flex items-center gap-1">
+          <svg aria-hidden viewBox="0 0 28 12" className="h-3 w-7">{icon()}</svg>
+          {label}
+        </span>
+      ))}
+      <span className="inline-flex items-center gap-1"><b style={{ color: C.cold }}>H</b> high</span>
+      <span className="inline-flex items-center gap-1"><b style={{ color: C.warm }}>L</b> low · pressure in hPa</span>
+    </div>
+  );
+} // prettier-ignore
 
 const HOW_TO_READ =
   "Marker colour = the selected value; the number is always shown. Select a marker (click, or Tab then Enter) for details. Hollow markers with METAR: station not in the 5-minute feed, hourly METAR shown. Grey: 5-minute data delayed. Nearby stations (Layers): the selected station's neighbours as dots from zoom 8, every neighbour in view with its value from zoom 9.5, with ids from zoom 11.";
 
-/** "Layers": a disclosure with switches: nearby stations, radar and clouds work; the rest are "Coming soon". */
-function LayersMenu({ nearby, onNearby, radar, onRadar, clouds, onClouds }: { nearby: boolean; onNearby: (on: boolean) => void; radar: boolean; onRadar: (on: boolean) => void; clouds: boolean; onClouds: (on: boolean) => void }) {
-  const on = [nearby, radar, clouds].filter(Boolean).length;
+/** "Layers": a disclosure with switches in MapV3's order; buoys & coast is "Coming soon". */
+function LayersMenu({ nearby, onNearby, radar, onRadar, clouds, onClouds, fronts, onFronts }: { nearby: boolean; onNearby: (on: boolean) => void; radar: boolean; onRadar: (on: boolean) => void; clouds: boolean; onClouds: (on: boolean) => void; fronts: boolean; onFronts: (on: boolean) => void }) {
+  const on = [nearby, radar, clouds, fronts].filter(Boolean).length;
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -719,6 +772,10 @@ function LayersMenu({ nearby, onNearby, radar, onRadar, clouds, onClouds }: { ne
           <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[7px] px-2 text-[13px] hover:bg-[#F1F4F1] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/50">
             <input type="checkbox" role="switch" checked={radar} onChange={(e) => onRadar(e.target.checked)} className="size-4 accent-[#0A6E69]" />
             Radar (rain)
+          </label>
+          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[7px] px-2 text-[13px] hover:bg-[#F1F4F1] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/50">
+            <input type="checkbox" role="switch" checked={fronts} onChange={(e) => onFronts(e.target.checked)} className="size-4 accent-[#0A6E69]" />
+            Fronts
           </label>
           <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[7px] px-2 text-[13px] hover:bg-[#F1F4F1] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/50">
             <input type="checkbox" role="switch" checked={clouds} onChange={(e) => onClouds(e.target.checked)} className="size-4 accent-[#0A6E69]" />
