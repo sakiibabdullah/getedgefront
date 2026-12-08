@@ -52,7 +52,7 @@ For **each** of these four services, **Settings → Source / Build**:
 | Root directory | *(empty: repo root, the Dockerfiles copy from several folders)* | same | same | same |
 | Builder | Dockerfile | Dockerfile | Dockerfile | Dockerfile |
 | Dockerfile path | `services/api/Dockerfile` | `services/worker/Dockerfile` | `apps/web/Dockerfile` | `services/backup/Dockerfile` |
-| Watch paths | `services/api/**` `packages/core/**` `data/**` `pyproject.toml` `uv.lock` | `services/worker/**` `packages/core/**` `data/**` `pyproject.toml` `uv.lock` | `apps/web/**` `data/stations.yaml` `package.json` `pnpm-lock.yaml` `pnpm-workspace.yaml` | `services/backup/**` |
+| Watch paths | `services/api/**` `packages/core/**` `data/**` `pyproject.toml` `uv.lock` | `services/worker/**` `packages/core/**` `data/**` `pyproject.toml` `uv.lock` | `apps/web/**` `data/**` `package.json` `pnpm-lock.yaml` `pnpm-workspace.yaml` | `services/backup/**` |
 
 Base images are pinned in the Dockerfiles: `python:3.12.16-slim-bookworm`, `node:24.22.2-bookworm-slim`,
 `postgres:18.7-bookworm` (Debian 12 "bookworm" everywhere; Railway's own Postgres service is its
@@ -69,7 +69,7 @@ set these by hand in each service's **Settings**). Blank = leave Railway's defau
 | Root directory (Settings → Source) | *empty* (repo root) | *empty* | *empty* | *empty* |
 | Builder (Settings → Build) | Dockerfile | Dockerfile | Dockerfile | Dockerfile |
 | Dockerfile path (Settings → Build, or variable `RAILWAY_DOCKERFILE_PATH`) | `services/api/Dockerfile` | `services/worker/Dockerfile` | `apps/web/Dockerfile` | `services/backup/Dockerfile` |
-| Watch paths (Settings → Build) | `services/api/**`, `packages/core/**`, `data/**`, `pyproject.toml`, `uv.lock` | `services/worker/**`, `packages/core/**`, `data/**`, `pyproject.toml`, `uv.lock` | `apps/web/**`, `data/stations.yaml`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | `services/backup/**` |
+| Watch paths (Settings → Build) | `services/api/**`, `packages/core/**`, `data/**`, `pyproject.toml`, `uv.lock` | `services/worker/**`, `packages/core/**`, `data/**`, `pyproject.toml`, `uv.lock` | `apps/web/**`, `data/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | `services/backup/**` |
 | Pre-deploy command (Settings → Deploy) | `python -m edgefront_core.deploy_db` | *none* | *none* | *none* |
 | Custom start command (Settings → Deploy) | *empty* → Dockerfile `CMD python -m edgefront_api.serve` | *empty* → `CMD python -m edgefront_worker.main` | *empty* → `CMD node apps/web/server.js` | *empty* → `CMD python3 /app/backup.py` |
 | Healthcheck path / timeout (Settings → Deploy) | `/api/v1/health` / `60` | *none* (no port) | `/` / `60` | *none* |
