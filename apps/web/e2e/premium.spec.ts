@@ -40,6 +40,8 @@ const PREMIUM_ROUTES = [
   "/api/premium/stations/KDFW/forecast/evolution",
   // v3 Phase 15
   "/api/premium/stations/KDFW/precip",
+  // v3 Phase 16 page: the sea-breeze panel (coastal stations only)
+  "/api/premium/stations/KLAX/sea-breeze",
   // v3 Phase 15 live map: the radar layer (newest time, and the picture of a view)
   "/api/premium/map/radar",
   `/api/premium/map/radar/image?bbox=-100,30,-95,35&w=400&h=300&t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
@@ -1022,4 +1024,50 @@ test.describe("Forecasts, rain and snow on the station page (v3 Phase 14/15)", (
     await expect(m).toContainText("Kalshi's Chicago rain market uses KORD (O'Hare)");
     await expect(m.getByRole("link", { name: "KORD" })).toHaveAttribute("href", "/station/KORD");
   });
+});
+
+test.describe("sea-breeze panel (v3 Phase 16)", () => {
+  test("signed out: a locked teaser on coastal stations only, no Premium requests", async ({ page }) => {
+    const urls = recordRequests(page);
+    await page.goto("/station/KLAX");
+    const sb = page.getByTestId("sea-breeze");
+    await sb.scrollIntoViewIfNeeded();
+    await expect(sb.getByRole("heading", { level: 2, name: "Sea breeze" })).toBeVisible();
+    await expect(page.getByTestId("sea-breeze-locked")).toContainText("Sea breeze is Premium");
+    await expect(page.getByTestId("sea-breeze-cards")).toHaveCount(0);
+    expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+    await axe(page, "sea breeze signed-out");
+    await page.goto("/station/KMDW");
+    await expect(page.getByTestId("sea-breeze").getByRole("heading", { level: 2, name: "Lake breeze" })).toBeAttached();
+    await page.goto("/station/KDFW");
+    await expect(page.getByTestId("rain-section")).toBeAttached();
+    await expect(page.getByTestId("sea-breeze")).toHaveCount(0);
+    expect((await page.request.get("/api/premium/stations/KDFW/sea-breeze")).status()).toBe(404);
+  }); // prettier-ignore
+
+  test("Premium: wind at the station, the water station's readings, the rose and 24 hours of wind, each with its source", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await page.goto("/station/KLAX");
+    const sb = page.getByTestId("sea-breeze");
+    await sb.scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("sea-breeze-cards")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("sb-wind")).toContainText("Wind at KLAX");
+    // the seeded 5-minute data: wind from the south, 8 kt (S = 180°: water on the Santa Monica Bay side)
+    await expect(page.getByTestId("sb-wind")).toContainText(/S 8 kt[\s\S]*Off the water · \d+% of the 50 km upwind is water/);
+    await expect(page.getByTestId("sb-sea")).toContainText("Sea temperature");
+    await expect(page.getByTestId("sb-sea")).toContainText(/Santa Monica Pier(: no reading in the last 3 hours| · 12\.9 km NW · )/);
+    await expect(page.getByTestId("sb-diff")).toContainText("Air minus sea");
+    await expect(page.getByTestId("sb-water-wind")).toContainText("Wind at the water");
+    await expect(page.getByTestId("sb-rose-summary")).toContainText("Mostly water when the wind is from S–W.");
+    await expect(page.getByTestId("sb-rose-arrow")).toBeAttached();
+    await expect(page.getByTestId("sb-chart-summary")).toContainText(/Off the water in \d+ of \d+ readings/);
+    await expect(page.getByTestId("sb-source")).toContainText("NOAA National Data Buoy Center, station ICAC1 (NOAA NOS), Santa Monica Pier, 12.9 km NW of KLAX");
+    await expect(page.getByTestId("sb-source")).toContainText("Wind at KLAX: 5-minute ASOS data (FAA ASOS via NOAA MADIS).");
+    await expect(page.getByTestId("sb-source")).toContainText("it tells where the air came from, not whether a sea breeze has formed.");
+    const body = await (await page.request.get("/api/premium/stations/KLAX/sea-breeze")).json();
+    expect(body).toMatchObject({ station_id: "KLAX", kind: "sea", upwind_km: 50, step_deg: 10, water: { id: "ICAC1" } });
+    expect(body.water_share).toHaveLength(36);
+    expect(body.wind.length).toBeGreaterThan(100);
+    await axe(page, "sea breeze premium");
+  }); // prettier-ignore
 });

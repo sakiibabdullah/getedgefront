@@ -111,3 +111,25 @@ const venuesOut = resolve(here, "../src/generated/venues.json");
 const venues = JSON.parse(readFileSync(resolve(here, "../../../data/venues.json"), "utf8"));
 writeFileSync(venuesOut, JSON.stringify({ source: "data/venues.json", ...venues }, null, 2) + "\n");
 console.log(`gen-stations: ${venues.cities.length} cities' venues → src/generated/venues.json`);
+
+// v3 Phase 16: the sea-breeze table (tools/build_sea_breeze.py) for the station page's sea-breeze
+// panel: coastal stations, their NOAA water station and the water share per 10° of wind direction.
+const seaSrc = JSON.parse(readFileSync(resolve(here, "../../../data/sea_breeze.json"), "utf8"));
+for (const [sid, s] of Object.entries(seaSrc.stations)) {
+  if (!settleIds.has(sid))
+    throw new Error(`gen-stations: ${sid} in sea_breeze.json is not a settlement station`);
+  if (
+    !["sea", "lake"].includes(s.kind) ||
+    s.water_share.length !== 360 / seaSrc.step_deg ||
+    !s.water?.id
+  ) {
+    throw new Error(`gen-stations: incomplete sea-breeze entry for ${sid}`);
+  }
+}
+writeFileSync(
+  resolve(here, "../src/generated/sea-breeze.json"),
+  JSON.stringify({ source: "data/sea_breeze.json", ...seaSrc }, null, 2) + "\n",
+);
+console.log(
+  `gen-stations: ${Object.keys(seaSrc.stations).length} coastal stations → src/generated/sea-breeze.json`,
+);

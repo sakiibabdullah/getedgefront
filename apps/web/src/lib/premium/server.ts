@@ -109,4 +109,15 @@ async function internalJson(route: string, apiPath: string): Promise<Response> {
   }
 }
 
+/** A GET on the internal API that returns the parsed JSON (for routes that combine sources). */
+export async function internalGet<T>(apiPath: string): Promise<T> {
+  const res = await fetch(`${apiInternalUrl()}/api/v1/internal${apiPath}`, {
+    cache: "no-store",
+    headers: { "X-Internal-Token": process.env.INTERNAL_API_TOKEN ?? "" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`internal API ${res.status} for ${apiPath}`);
+  return (await res.json()) as T;
+}
+
 export const STATION_ID = /^K[A-Z0-9]{3}$/;

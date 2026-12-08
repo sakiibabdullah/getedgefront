@@ -13,6 +13,7 @@ import { MetarReports } from "@/components/station/MetarReports";
 import { ModelGuidance } from "@/components/station/ModelGuidance";
 import { ObservedChart } from "@/components/station/ObservedChart";
 import { RainSection } from "@/components/station/RainSection";
+import { SeaBreezeSection } from "@/components/station/SeaBreezeSection";
 import { StationNow } from "@/components/station/StationNow";
 import { VenueView } from "@/components/station/VenueView";
 import { StationSearch } from "@/components/StationSearch";
@@ -29,6 +30,7 @@ import {
   getStations,
 } from "@/lib/api";
 import registry from "@/generated/stations.json";
+import seaBreeze from "@/generated/sea-breeze.json";
 import { apiInternalUrl } from "@/lib/api";
 import { pageMeta } from "@/lib/site";
 import { formatLocalWithZone, tzAbbrev } from "@/lib/time";
@@ -218,6 +220,7 @@ async function StationContent({ params }: { params: PageProps<"/station/[id]">["
         tz={st.tz}
         stdOffsetMin={st.std_utc_offset_minutes}
       />
+      {sid in seaBreeze.stations ? <SeaBreezeSection stationId={sid} tz={st.tz} /> : null}
       <NearbyStations stationId={sid} />
       <Suspense fallback={<Skeleton className="h-[260px]" label="Loading daily summaries" />}>
         <DailySection sid={sid} />
