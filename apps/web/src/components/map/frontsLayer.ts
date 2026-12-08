@@ -15,6 +15,7 @@
  */
 import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
 
+import { onMissingImage } from "./mapImages";
 import type { PictureStatus } from "./pictureLayer";
 
 export const FRONT_COLORS = {
@@ -43,7 +44,7 @@ export class FrontsLayer {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private retrying = false;
   private readonly onStyle = () => this.ensureLayers();
-  private readonly onMissing = (e: { id: string }) => this.drawIcon(e.id);
+  private readonly stopImages: (() => void)[] = [];
   private readonly onError = (e: object) => {
     if ((e as { sourceId?: string }).sourceId === SOURCE_ID && this.enabled) this.fail();
   };
@@ -53,7 +54,8 @@ export class FrontsLayer {
     private status: (s: PictureStatus) => void,
   ) {
     map.on("styledata", this.onStyle);
-    map.on("styleimagemissing", this.onMissing);
+    this.stopImages.push(onMissingImage(map, "ef-tooth-", (id) => this.drawIcon(id)));
+    this.stopImages.push(onMissingImage(map, "ef-hl-", (id) => this.drawIcon(id)));
     map.on("error", this.onError);
   }
 
@@ -76,7 +78,7 @@ export class FrontsLayer {
     this.enabled = false;
     if (this.timer) clearTimeout(this.timer);
     this.map.off("styledata", this.onStyle);
-    this.map.off("styleimagemissing", this.onMissing);
+    this.stopImages.forEach((stop) => stop());
     this.map.off("error", this.onError);
   }
 

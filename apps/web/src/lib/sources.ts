@@ -47,9 +47,11 @@ export const SOURCES: Source[] = [
   },
   {
     name: "OpenFreeMap · Premium map",
-    use: "The street map under the station markers.",
+    // v3 Phase 16: the NOAA map layers are credited here too (/sources must fit one screen);
+    // NOAA's own buoys and stations only (lib/buoys.ts).
+    use: "The street map and the NOAA layers on it.",
     credit:
-      "Map data © OpenStreetMap contributors (ODbL). Tiles © OpenMapTiles (CC BY 4.0), served by OpenFreeMap. Fallback outline: U.S. Census Bureau, public domain.",
+      "Map data © OpenStreetMap contributors (ODbL). Tiles © OpenMapTiles (CC BY 4.0) via OpenFreeMap. NOAA nowCOAST radar and clouds, NWS WPC fronts, NOAA NDBC buoys, Census outline: public domain.",
     url: "https://openfreemap.org/",
   },
   {
