@@ -43,6 +43,8 @@ const PREMIUM_ROUTES = [
   // v3 Phase 15 live map: the radar layer (newest time, and the picture of a view)
   "/api/premium/map/radar",
   `/api/premium/map/radar/image?bbox=-100,30,-95,35&w=400&h=300&t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
+  // v3 Phase 16 live map: the buoys & coast layer (NDBC latest readings as GeoJSON)
+  "/api/premium/map/buoys",
   // v3 Phase 16 live map: the fronts layer (WPC surface analysis as GeoJSON)
   "/api/premium/map/fronts",
   // v3 Phase 16 live map: the clouds layer (newest time, and the picture of a view)
@@ -631,7 +633,8 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
     await expect(menu.getByRole("switch", { name: "Radar (rain)" })).not.toBeChecked();
     await expect(menu.getByRole("switch", { name: "Clouds (satellite)" })).not.toBeChecked();
     await expect(menu.getByRole("switch", { name: "Fronts" })).not.toBeChecked();
-    for (const n of ["Buoys & coast"]) await expect(menu.getByRole("switch", { name: `${n} Coming soon` })).toBeDisabled();
+    await expect(menu.getByRole("switch", { name: "Buoys & coast" })).not.toBeChecked();
+    await expect(menu.getByText("Coming soon")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(layers).toBeFocused();
@@ -784,6 +787,48 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
     await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-fronts", "off");
     expect((await efLayers()).filter((id) => id.startsWith("ef-fronts"))).toEqual([]);
     await axe(page, "map fronts");
+  }); // prettier-ignore
+
+  test("buoys & coast layer: NOAA stations as triangles, a tap shows the reading, captioned, off again", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await blockOpenFreeMap(page);
+    await page.goto("/map");
+    await expect(page.getByTestId("map-list").getByRole("button")).toHaveCount(28, { timeout: 15_000 });
+    await expect(page.getByTestId("map-loading")).toHaveCount(0, { timeout: 20_000 });
+    const layers = page.getByRole("button", { name: /Layers/ });
+    await layers.click();
+    await page.getByTestId("map-layers").getByRole("switch", { name: "Buoys & coast" }).check();
+    await expect(layers).toContainText("2 on");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-buoys", "on");
+    const caption = page.getByTestId("buoys-caption");
+    await expect(caption).toContainText("Buoys & coast: latest readings from NOAA buoys and coastal stations, tap a triangle for sea, air and wind · NOAA National Data Buoy Center, incl. NOS/CO-OPS");
+    await expect(caption).toHaveAttribute("data-state", /^(ok|error)$/, { timeout: 20_000 });
+    if ((await caption.getAttribute("data-state")) === "ok") {
+      await expect(caption).toContainText(/ · \d+ stations, latest \d{2}:\d{2}Z$/);
+      const body = await (await page.request.get("/api/premium/map/buoys")).json();
+      expect(body.source).toBe("NOAA National Data Buoy Center (incl. NOS/CO-OPS coastal stations)");
+      expect(body.geojson.features.length).toBeGreaterThan(0);
+      for (const f of body.geojson.features.slice(0, 20)) expect(f.properties).toEqual({ id: expect.any(String), name: expect.any(String), kind: expect.stringMatching(/^(buoy|coast)$/), owner: expect.any(String), time: expect.any(String), text: expect.stringMatching(/^(Sea|Air|[NESW]{1,3} |Calm|\d)/) });
+      // a triangle the map drew: click it, the station's reading opens
+      const drawn = () => page.getByTestId("map-canvas").evaluate((el) => {
+        const m = (el as HTMLElement & { __efMap: { queryRenderedFeatures(o: object): { geometry: { coordinates: [number, number] }; properties: { id: string } }[]; project(c: [number, number]): { x: number; y: number } } }).__efMap;
+        const f = m.queryRenderedFeatures({ layers: ["ef-buoys-icons"] })[0];
+        return f ? { ...m.project(f.geometry.coordinates), id: f.properties.id } : null;
+      });
+      await expect.poll(drawn, { timeout: 10_000 }).not.toBeNull();
+      const at = await drawn();
+      await page.getByTestId("map-canvas").locator("canvas").click({ position: { x: at!.x, y: at!.y } });
+      const popup = page.getByTestId("buoy-popup");
+      await expect(popup).toContainText(`${at!.id} · `);
+      await expect(popup).toContainText(/\d{2}:\d{2}Z · NOAA /);
+    }
+    await layers.click();
+    await page.getByTestId("map-layers").getByRole("switch", { name: "Buoys & coast" }).uncheck();
+    await expect(caption).toHaveCount(0);
+    await expect(page.getByTestId("buoy-popup")).toHaveCount(0);
+    await expect(page.getByTestId("map-canvas")).toHaveAttribute("data-buoys", "off");
+    await axe(page, "map buoys");
   }); // prettier-ignore
 
   test("phone: the tab rows scroll sideways on one line; how to read the map is closed", async ({ page }, info) => {
