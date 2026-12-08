@@ -8,18 +8,26 @@ export const CLOUDS_LAYER = "goes_longwave_imagery";
 export const CLOUDS_SOURCE = "NOAA nowCOAST · GOES East & West infrared";
 
 /** NOAA's infrared picture is grey: clear ground dark, cloud tops light (colder = lighter).
- * Below CLEAR the pixel is see-through; from there to THICK it fades in to the design's cloud
- * grey (MapV3: #5E6B70). Measured on a December picture: ground 50–120, cloud 150–220. */
+ * Measured on a December picture: ground 50–120, cloud 150–220. From CLEAR to THICK a pixel fades
+ * in to the cloud colour; the faintest tenth of that ramp stays see-through (owner review
+ * 2026-12-08: it was winter cold ground showing as haze). Colour: MapV3's cloud grey with a slight
+ * blue, so clouds don't read as the base map's terrain grey; opacity raised 20% (0.6 → 0.72). */
 export const CLEAR = 125;
 export const THICK = 215;
-export const MAX_ALPHA = 0.6;
-export const CLOUD_RGB = [0x5e, 0x6b, 0x70] as const;
+export const FAINT = 0.1;
+export const MAX_ALPHA = 0.72;
+export const CLOUD_RGB = [0x5f, 0x7a, 0x8a] as const;
 
-/** RGBA pixels in place: grey infrared → the cloud grey with see-through clear sky. */
+/** How much cloud a grey infrared value shows, 0 (clear) to 1 (thick). */
+export function cloudAmount(grey: number): number {
+  const f = Math.max(0, Math.min(1, (grey - CLEAR) / (THICK - CLEAR)));
+  return f < FAINT ? 0 : f;
+}
+
+/** RGBA pixels in place: grey infrared → the cloud colour with see-through clear sky. */
 export function cloudsToAlpha(px: Uint8ClampedArray): void {
   for (let i = 0; i < px.length; i += 4) {
-    const a = px[i + 3]!;
-    const f = a === 0 ? 0 : Math.max(0, Math.min(1, (px[i]! - CLEAR) / (THICK - CLEAR)));
+    const f = px[i + 3] === 0 ? 0 : cloudAmount(px[i]!);
     px[i] = CLOUD_RGB[0];
     px[i + 1] = CLOUD_RGB[1];
     px[i + 2] = CLOUD_RGB[2];

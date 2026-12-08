@@ -63,9 +63,9 @@ function Seg<T extends string>({ label, value, items, onChange }: {
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap rounded-[9px] bg-[#E7EAE6] p-[3px]">
+    <div role="group" aria-label={label} className="flex max-w-full overflow-x-auto rounded-[9px] bg-[#E7EAE6] p-[3px] [scrollbar-width:none]">
       {items.map(([k, t]) => (
-        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={tabCls(value === k)}>
+        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`shrink-0 ${tabCls(value === k)}`}>
           {t}
         </button>
       ))}
@@ -377,7 +377,7 @@ export function LiveMap() {
             {pm.failed ? " · Connection lost · retrying" : ""}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex min-w-0 max-w-full flex-wrap gap-2.5">
           <Seg label="Show" value={metric} onChange={setMetric}
             items={[["now", "Now"], ["high", "High so far"], ["low", "Low so far"], ["change", "30-min change"]]} />
           <Seg label="Venue" value={venue} onChange={(v) => { setVenue(v); setSelected(null); }}
@@ -390,36 +390,40 @@ export function LiveMap() {
         <section aria-label="Map" className="flex min-w-0 flex-[999_1_720px] flex-col gap-2.5 rounded-[16px] border border-border bg-surface p-3">
           <div className="relative w-full overflow-hidden rounded-[10px] bg-[#EAF1F4]">
             <div ref={mapEl} className="aspect-[4/3] max-h-[70vh] w-full sm:aspect-[1000/600]" data-testid="map-canvas" />
-            {!pm.data ? (
-              <div className="absolute inset-0 z-[4]">
+            {!pm.data || !ready ? (
+              <div className="absolute inset-0 z-[4]" data-testid="map-loading">
                 <MapSkeletonFill />
               </div>
             ) : null}
             {sel ? <Panel st={sel} metric={metric} now={now} onClose={closePanel} nearby={nbRows} notice={nearbyOn && nb.data?.station_id === sel.station_id ? nb.data.notice : null} /> : null}
           </div>
-          {radar.state !== "off" ? (
-            <p data-testid="radar-caption" data-state={radar.state} className="text-[11.5px] text-text-2">
-              <span className="font-semibold text-ink">Radar (rain)</span>: a picture of rain, not an official measurement · NOAA nowCOAST, NEXRAD base reflectivity mosaic (lower 48 states)
-              {radar.state === "error" ? (
-                <span className="font-semibold text-[#8A4100]"> · not available right now; retrying</span>
-              ) : radar.time ? (
-                ` · ${formatZulu(radar.time)}`
-              ) : (
-                " · loading"
-              )}
-            </p>
-          ) : null}
-          {clouds.state !== "off" ? (
-            <p data-testid="clouds-caption" data-state={clouds.state} className="text-[11.5px] text-text-2">
-              <span className="font-semibold text-ink">Clouds (satellite)</span>: a satellite picture of cloud tops (infrared), not an official measurement · NOAA nowCOAST, GOES East &amp; West
-              {clouds.state === "error" ? (
-                <span className="font-semibold text-[#8A4100]"> · not available right now; retrying</span>
-              ) : clouds.time ? (
-                ` · ${formatZulu(clouds.time)}`
-              ) : (
-                " · loading"
-              )}
-            </p>
+          {radar.state !== "off" || clouds.state !== "off" ? (
+            <div className="flex flex-col gap-1" data-testid="layer-captions">
+              {radar.state !== "off" ? (
+                <p data-testid="radar-caption" data-state={radar.state} className="text-[11.5px] text-text-2">
+                  <span className="font-semibold text-ink">Radar (rain)</span>: a picture of rain, not an official measurement · NOAA nowCOAST, NEXRAD base reflectivity mosaic (lower 48 states)
+                  {radar.state === "error" ? (
+                    <span className="font-semibold text-[#8A4100]"> · not available right now; retrying</span>
+                  ) : radar.time ? (
+                    ` · ${formatZulu(radar.time)}`
+                  ) : (
+                    " · loading"
+                  )}
+                </p>
+              ) : null}
+              {clouds.state !== "off" ? (
+                <p data-testid="clouds-caption" data-state={clouds.state} className="text-[11.5px] text-text-2">
+                  <span className="font-semibold text-ink">Clouds (satellite)</span>: a satellite picture of cloud tops (infrared), not an official measurement · NOAA nowCOAST, GOES East &amp; West (to about 50°N)
+                  {clouds.state === "error" ? (
+                    <span className="font-semibold text-[#8A4100]"> · not available right now; retrying</span>
+                  ) : clouds.time ? (
+                    ` · ${formatZulu(clouds.time)}`
+                  ) : (
+                    " · loading"
+                  )}
+                </p>
+              ) : null}
+            </div>
           ) : null}
           {metric === "change" ? (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-text-2" data-testid="map-legend" data-metric="change">
@@ -456,13 +460,16 @@ export function LiveMap() {
               {FALLBACK_NOTE}
             </p>
           ) : null}
-          <p className="text-[12px] text-muted-2">
-            Marker colour = the selected value; the number is always shown. Select a marker (click,
-            or Tab then Enter) for details. Hollow markers with METAR: station not in the 5-minute
-            feed, hourly METAR shown. Grey: 5-minute data delayed. Nearby stations (Layers): the
-            selected station&apos;s neighbours as dots from zoom 8, every neighbour in view with
-            its value from zoom 9.5, with ids from zoom 11.
-          </p>
+          <p className="hidden text-[12px] text-muted-2 sm:block">{HOW_TO_READ}</p>
+          <details className="group text-[12px] text-muted-2 sm:hidden" data-testid="map-how-to-read">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 font-semibold text-text-2 [&::-webkit-details-marker]:hidden">
+              <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 group-open:rotate-90">
+                <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              How to read the map
+            </summary>
+            <p>{HOW_TO_READ}</p>
+          </details>
         </section>
 
         <aside aria-labelledby="h-list" className="flex min-w-0 flex-[1_1_300px] flex-col overflow-hidden rounded-[16px] border border-border bg-surface">
@@ -669,6 +676,9 @@ function nearbyValue(r: NearbyStation, metric: Metric): string {
 
 const SOON = ["Fronts", "Buoys & coast"];
 
+const HOW_TO_READ =
+  "Marker colour = the selected value; the number is always shown. Select a marker (click, or Tab then Enter) for details. Hollow markers with METAR: station not in the 5-minute feed, hourly METAR shown. Grey: 5-minute data delayed. Nearby stations (Layers): the selected station's neighbours as dots from zoom 8, every neighbour in view with its value from zoom 9.5, with ids from zoom 11.";
+
 /** "Layers": a disclosure with switches: nearby stations, radar and clouds work; the rest are "Coming soon". */
 function LayersMenu({ nearby, onNearby, radar, onRadar, clouds, onClouds }: { nearby: boolean; onNearby: (on: boolean) => void; radar: boolean; onRadar: (on: boolean) => void; clouds: boolean; onClouds: (on: boolean) => void }) {
   const on = [nearby, radar, clouds].filter(Boolean).length;
@@ -701,7 +711,7 @@ function LayersMenu({ nearby, onNearby, radar, onRadar, clouds, onClouds }: { ne
       </button>
       {open ? (
         <div id="map-layers" role="group" aria-label="Map layers" data-testid="map-layers"
-          className="absolute top-full left-0 z-20 sm:right-0 sm:left-auto mt-1.5 flex w-[220px] flex-col gap-0.5 rounded-[12px] border border-border bg-surface p-2 shadow-[0_8px_24px_rgba(16,26,28,.16)]">
+          className="absolute top-full left-0 z-20 sm:right-0 sm:left-auto mt-1.5 flex w-max min-w-[260px] flex-col gap-0.5 whitespace-nowrap rounded-[12px] border border-border bg-surface p-2 shadow-[0_8px_24px_rgba(16,26,28,.16)]">
           <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[7px] px-2 text-[13px] hover:bg-[#F1F4F1] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/50">
             <input type="checkbox" role="switch" checked={nearby} onChange={(e) => onNearby(e.target.checked)} className="size-4 accent-[#0A6E69]" />
             Nearby stations
@@ -715,10 +725,10 @@ function LayersMenu({ nearby, onNearby, radar, onRadar, clouds, onClouds }: { ne
             Clouds (satellite)
           </label>
           {SOON.map((n) => (
-            <label key={n} className="flex min-h-9 items-center gap-2.5 rounded-[7px] px-2 text-[13px] text-muted-2">
+            <label key={n} className="flex min-h-9 items-center gap-2.5 rounded-[7px] px-2 text-[13px] whitespace-nowrap text-muted-2">
               <input type="checkbox" role="switch" disabled checked={false} readOnly className="size-4" />
               {n}
-              <span className="ml-auto text-[11px]">Coming soon</span>
+              <span className="ml-auto pl-3 text-[11px]">Coming soon</span>
             </label>
           ))}
         </div>
