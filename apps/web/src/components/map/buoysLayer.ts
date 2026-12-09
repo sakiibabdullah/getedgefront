@@ -9,6 +9,7 @@
  */
 import type { GeoJSONSource, Map as MlMap, MapLayerMouseEvent, Popup } from "maplibre-gl";
 
+import { type BuoyDetailResponse, detailLines, newestTime } from "@/lib/buoy-detail";
 import { formatZulu } from "@/lib/time";
 
 import { onMissingImage } from "./mapImages";
@@ -179,11 +180,14 @@ export class BuoysLayer {
       el.className = cls;
       el.textContent = text;
       box.append(el);
+      return el;
     };
     line(`${p.id} · ${p.kind === "buoy" ? "buoy" : "coastal station"}`, "font-mono text-[11px] font-semibold text-[#1C6E9A]");
-    line(p.name, "font-semibold");
-    line(p.text, "");
-    line(`${formatZulu(p.time)} · ${p.owner.startsWith("NOAA") ? p.owner : `NOAA ${p.owner}`}`, "text-[11px] text-muted");
+    line(p.name.replace(/^\d+\s+-\s+/, ""), "font-semibold"); // NOS names start with the gauge number
+    const summary = line(p.text, "");
+    const owner = p.owner.startsWith("NOAA") ? p.owner : `NOAA ${p.owner}`;
+    const foot = line(`${formatZulu(p.time)} · ${owner}`, "text-[11px] text-muted");
+    void this.fillDetail(p.id, box, summary, foot, owner);
     // a short map (phones): move the station up first so the whole panel fits below it (never animated)
     const h = this.map.getContainer().clientHeight;
     const y = this.map.project(at).y;
@@ -191,6 +195,52 @@ export class BuoysLayer {
     // z-10: above the station markers (z-index 2–5)
     this.popup = new this.ml.Popup({ closeButton: true, maxWidth: "260px", offset: 10, className: "z-10" }).setLngLat(at).setDOMContent(box).addTo(this.map);
   } // prettier-ignore
+
+  /** Everything the station reported (its own NDBC file), in place of the one-line summary, and
+   * 24 hours of sea and air temperature. If it can't be fetched the summary stays. */
+  private async fillDetail(id: string, box: HTMLElement, summary: HTMLElement, foot: HTMLElement, owner: string) {
+    let d: BuoyDetailResponse;
+    try {
+      const res = await fetch(`/api/premium/map/buoys/${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (!res.ok) return;
+      d = (await res.json()) as BuoyDetailResponse;
+    } catch {
+      return;
+    }
+    if (!box.isConnected) return;
+    const lines = detailLines(d);
+    if (!lines.length) return;
+    box.dataset.detail = "on";
+    const list = document.createElement("span");
+    list.className = "flex flex-col gap-0.5";
+    list.dataset.testid = "buoy-detail";
+    for (const t of lines) {
+      const el = document.createElement("span");
+      el.textContent = t;
+      list.append(el);
+    }
+    summary.replaceWith(list);
+    // short maps (phones): no chart, so the panel fits on screen
+    const short = this.map.getContainer().clientHeight < 420;
+    const chart = short ? null : tempChart(d.series);
+    if (chart) box.insertBefore(chart, foot);
+    const t = newestTime(d);
+    foot.textContent = `${t ? `Latest ${formatZulu(t)} · ` : ""}${owner} · values from the last 3 h`;
+    this.fitPopup();
+  } // prettier-ignore
+
+  /** Moves the map (never animated) so the whole popup is inside it, after it grew. */
+  private fitPopup() {
+    const el = this.popup?.getElement();
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    const map = this.map.getContainer().getBoundingClientRect();
+    const pad = 8;
+    const down = box.bottom + pad - map.bottom;
+    const up = map.top + pad - box.top;
+    const dy = down > 0 ? Math.min(down, Math.max(0, -up)) : up > 0 ? -up : 0;
+    if (dy) this.map.panBy([0, dy], { duration: 0 });
+  }
 
   private drawIcon(id: string) {
     if (this.map.hasImage(id)) return;
@@ -243,4 +293,44 @@ function icon(id: string | null): ImageData {
     ctx.fillText(id, 22, 8.5);
   }
   return c.done();
+} // prettier-ignore
+
+/** A small chart of sea (blue) and air (grey) temperature over 24 hours, with its range in words. */
+function tempChart(series: BuoyDetailResponse["series"]): HTMLElement | null {
+  const pts = series.filter((r) => r.sea_f !== null || r.air_f !== null);
+  if (pts.length < 2) return null;
+  const NS = "http://www.w3.org/2000/svg";
+  const W = 230, H = 48, P = 3; // prettier-ignore
+  const vals = pts.flatMap((r) => [r.sea_f, r.air_f]).filter((v): v is number => v !== null);
+  const lo = Math.min(...vals), hi = Math.max(...vals); // prettier-ignore
+  const t0 = Date.parse(pts[0]!.time), t1 = Date.parse(pts.at(-1)!.time); // prettier-ignore
+  const x = (t: string) => P + ((Date.parse(t) - t0) / Math.max(1, t1 - t0)) * (W - 2 * P);
+  const y = (v: number) => P + (1 - (v - lo) / Math.max(1, hi - lo)) * (H - 2 * P);
+  const wrap = document.createElement("span");
+  wrap.className = "mt-1 flex flex-col gap-0.5";
+  wrap.dataset.testid = "buoy-chart";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("width", String(W));
+  svg.setAttribute("height", String(H));
+  svg.setAttribute("aria-hidden", "true");
+  const words: string[] = [];
+  for (const [k, colour, name] of [["sea_f", "#1C6E9A", "sea"], ["air_f", "#A39A88", "air"]] as const) {
+    const s = pts.filter((r) => r[k] !== null);
+    if (s.length < 2) continue;
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", s.map((r, i) => `${i ? "L" : "M"}${x(r.time).toFixed(1)},${y(r[k]!).toFixed(1)}`).join(""));
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", colour);
+    path.setAttribute("stroke-width", "2");
+    svg.append(path);
+    const v = s.map((r) => r[k]!);
+    words.push(`${name} ${Math.min(...v)}–${Math.max(...v)}°F`);
+  }
+  if (!words.length) return null;
+  const cap = document.createElement("span");
+  cap.className = "text-[11px] text-muted";
+  cap.textContent = `Last 24 h: ${words.join(", ")} (blue sea, grey air)`;
+  wrap.append(svg, cap);
+  return wrap;
 } // prettier-ignore

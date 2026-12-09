@@ -26,6 +26,15 @@ export interface WaterRow {
   gustMs: number | null;
   airC: number | null;
   seaC: number | null;
+  /** The rest of the realtime file, for the map's station popup (v3 Phase 16 buoy detail). */
+  dewC: number | null;
+  waveM: number | null; // significant wave height
+  waveS: number | null; // dominant wave period
+  waveDir: number | null; // direction the dominant waves come from
+  presHpa: number | null;
+  tendHpa: number | null; // pressure change over the last 3 hours
+  visNmi: number | null;
+  tideFt: number | null; // water level vs mean lower low water
 }
 
 /** A row of the station's own wind (5-minute data or METARs). */
@@ -108,7 +117,8 @@ export function parseRealtime(text: string): WaterRow[] {
     const [Y, Mo, D, h, mi] = [year, col("MM"), col("DD"), col("hh"), col("mm")].map((i) => Number(f[i])); // prettier-ignore
     const t = Date.UTC(Y!, Mo! - 1, D!, h!, mi!);
     if (!Number.isFinite(t)) continue;
-    out.push({ time: new Date(t).toISOString(), windDir: num("WDIR"), windMs: num("WSPD"), gustMs: num("GST"), airC: num("ATMP"), seaC: num("WTMP") }); // prettier-ignore
+    out.push({ time: new Date(t).toISOString(), windDir: num("WDIR"), windMs: num("WSPD"), gustMs: num("GST"), airC: num("ATMP"), seaC: num("WTMP"),
+      dewC: num("DEWP"), waveM: num("WVHT"), waveS: num("DPD"), waveDir: num("MWD"), presHpa: num("PRES"), tendHpa: num("PTDY"), visNmi: num("VIS"), tideFt: num("TIDE") }); // prettier-ignore
   }
   return out.sort((a, b) => a.time.localeCompare(b.time));
 }

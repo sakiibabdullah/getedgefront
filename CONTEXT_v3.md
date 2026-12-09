@@ -27,7 +27,7 @@ Make Premium worth $20/month on its own merits. Traders should see:
 | Climate charts (year band, how-often, monthly, calendar, top-10) | 🔒 teaser | ✅ |
 | NBM forecast ranges, model accuracy, rise-left-today, NWS forecast changes | 🔒 | ✅ |
 | Rain/snow tracker, radar loop | 🔒 | ✅ |
-| Metro index estimate, sea-breeze panel, satellite | 🔒 | ✅ |
+| Sea-breeze panel, satellite, buoy readings on the map | 🔒 | ✅ |
 | API access | — | Separate "Pro + API" plan (Phase 17) |
 
 ## 3. Data sources added in v3 (all public / commercial use OK)
@@ -45,7 +45,7 @@ Make Premium worth $20/month on its own merits. Traders should see:
 | **13. Climate + release schedule** | ACIS ingest (history since record start, records, normals), refreshed daily; the **free strip** (normal, record, today's departure); **Premium Climate section**: year-at-a-glance band chart, "how often" histogram (this date ±7 days), monthly summary, calendar heatmap, top-10 lists; **release schedule** learned from our own DSM/CLI arrival times (median per station), with the "next expected" time | Charts match ACIS spot checks; the schedule shows per-station medians; Lighthouse accessibility ≥ 95; every chart has a text summary/table alternative |
 | **14. Forecast intelligence** | NBM NBP percentiles → chance for each 2 °F range (labelled "NBM model probability"); **model accuracy** per station/model/lead (bias, MAE, 30/90 days) from stored forecasts vs CLI; **rise left today** (high so far vs HRRR/NBM hourly max for the rest of the day, plus the typical time of the daily high for this station/month); **NWS forecast evolution** chart | The range chances sum to 100%; accuracy is verified on a hand-checked sample; no wording that recommends a trade |
 | **15. Rain & snow** | Daily and month-to-date precipitation (METAR hourly, CLI), the trace = 0 rule spelled out, a Kalshi rain market view; an MRMS radar loop and rain estimate around each station; **radar layer on the live map**; snowfall month-to-date | Month-to-date matches CLI; the radar loop loads within 3 s and is accessible (pause, alt text); clearly labelled "radar estimate, not official" |
-| **16. Extras** | Kalshi metro index **estimate** from our 5-minute data with Kalshi's published weights/offsets (clearly "estimate"); **sea-breeze panel** (nearest buoy/coastal station: sea temp, onshore wind) for coastal stations; **GOES** visible/cloud loop; **map layers: fronts (NOAA WPC surface analysis), clouds (GOES), buoys & coastal stations (NDBC/CO-OPS)** | Each extra labelled with its source and limits; owner approves each before launch |
+| **16. Extras** | ~~Kalshi metro index estimate~~ (dropped, owner 2026-12-09); **sea-breeze panel** (nearest buoy/coastal station: sea temp, onshore wind) for coastal stations; **GOES** visible/cloud loop; **map layers: fronts (NOAA WPC surface analysis), clouds (GOES), buoys & coastal stations (NDBC/CO-OPS)** | Each extra labelled with its source and limits; owner approves each before launch |
 | **17. Plans & API** | Annual plan ($200/yr); a "Pro + API" plan (~$49/mo): read-only REST API with keys, rate limits, docs; CSV export | Stripe plans live; API keys can be created and revoked; usage metered |
 
 Each phase gets its own prompt file (`PROMPT_v3_phase12_*.md` …) when we start it.
@@ -65,3 +65,6 @@ Each phase gets its own prompt file (`PROMPT_v3_phase12_*.md` …) when we start
 - **Q40:** nearby radius **50 km, up to 8 neighbours** per station. Approved.
 - **Q41/Q42:** alerts moved to the **bucket list**; decide channels and limits later.
 - **Q43:** annual plan **$200/yr**. Approved (built in Phase 17).
+
+## Decisions (owner, 2026-12-09)
+- **Kalshi metro index estimate: dropped.** Not needed; without a method Kalshi publishes it would be guesswork. In its place: the full readings of every NOAA buoy and coastal station in the map's station popup.
