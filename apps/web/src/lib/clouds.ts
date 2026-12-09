@@ -8,11 +8,13 @@ export const CLOUDS_LAYER = "goes_longwave_imagery";
 export const CLOUDS_SOURCE = "NOAA nowCOAST · GOES East & West infrared";
 
 /** NOAA's infrared picture is grey: clear ground dark, cloud tops light (colder = lighter).
- * Measured on a December picture: ground 50–120, cloud 150–220. From CLEAR to THICK a pixel fades
- * in to the cloud colour; the faintest tenth of that ramp stays see-through (owner review
+ * Measured on a December picture: ground 50–120 by day, cloud 150–220. From CLEAR to THICK a pixel
+ * fades in to the cloud colour; the faintest tenth of that ramp stays see-through (owner review
  * 2026-12-08: it was winter cold ground showing as haze). Colour: MapV3's cloud grey with a slight
- * blue, so clouds don't read as the base map's terrain grey; opacity raised 20% (0.6 → 0.72). */
-export const CLEAR = 125;
+ * blue, so clouds don't read as the base map's terrain grey; opacity raised 20% (0.6 → 0.72).
+ * CLEAR 125 → 140 (owner review 2026-12-09): on a December night clear ground across the northern
+ * US reads about 120–145, which showed as a grey veil; cloud features keep their shape at 140. */
+export const CLEAR = 140;
 export const THICK = 215;
 export const FAINT = 0.1;
 export const MAX_ALPHA = 0.72;
@@ -24,15 +26,47 @@ export function cloudAmount(grey: number): number {
   return f < FAINT ? 0 : f;
 }
 
-/** RGBA pixels in place: grey infrared → the cloud colour with see-through clear sky. */
-export function cloudsToAlpha(px: Uint8ClampedArray): void {
-  for (let i = 0; i < px.length; i += 4) {
-    const f = px[i + 3] === 0 ? 0 : cloudAmount(px[i]!);
+/** Pixels over which clouds fade out towards the edge of NOAA's picture (about 50°N, and the
+ * edge of the satellites' view), so the layer doesn't stop on a hard line (owner review 2026-12-09). */
+export const EDGE_FADE_PX = 48;
+
+/** RGBA pixels in place: grey infrared → the cloud colour with see-through clear sky. With the
+ * picture's `width`, clouds also fade out within EDGE_FADE_PX of any pixel NOAA left empty. */
+export function cloudsToAlpha(px: Uint8ClampedArray, width = 0): void {
+  const fade = width > 0 ? edgeFade(px, width) : null;
+  for (let i = 0, k = 0; i < px.length; i += 4, k++) {
+    const f = px[i + 3] === 0 ? 0 : cloudAmount(px[i]!) * (fade ? fade[k]! : 1);
     px[i] = CLOUD_RGB[0];
     px[i + 1] = CLOUD_RGB[1];
     px[i + 2] = CLOUD_RGB[2];
     px[i + 3] = Math.round(f * MAX_ALPHA * 255);
   }
+}
+
+/** 0 at an empty (no data) pixel, rising to 1 at EDGE_FADE_PX away: the distance to the nearest
+ * empty pixel, in two passes (city-block distance). A picture with no empty pixel gets all 1s. */
+export function edgeFade(px: Uint8ClampedArray, width: number): Float32Array {
+  const n = px.length / 4;
+  const h = Math.floor(n / width);
+  const big = EDGE_FADE_PX;
+  const d = new Float32Array(n);
+  for (let k = 0; k < n; k++) d[k] = px[k * 4 + 3] === 0 ? 0 : big;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < width; x++) {
+      const k = y * width + x;
+      if (x > 0) d[k] = Math.min(d[k]!, d[k - 1]! + 1);
+      if (y > 0) d[k] = Math.min(d[k]!, d[k - width]! + 1);
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = width - 1; x >= 0; x--) {
+      const k = y * width + x;
+      if (x < width - 1) d[k] = Math.min(d[k]!, d[k + 1]! + 1);
+      if (y < h - 1) d[k] = Math.min(d[k]!, d[k + width]! + 1);
+    }
+  }
+  for (let k = 0; k < n; k++) d[k] = Math.min(1, d[k]! / big);
+  return d;
 }
 
 // ---------------------------------------------------------------- station page loop (v3 Phase 16)

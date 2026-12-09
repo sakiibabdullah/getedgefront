@@ -19,7 +19,7 @@ export interface PictureConfig {
   api: string;
   opacity: number;
   /** recolours the picture's pixels in the browser before it goes on the map */
-  transform?: (px: Uint8ClampedArray) => void;
+  transform?: (px: Uint8ClampedArray, width: number) => void;
 }
 
 export const RADAR: PictureConfig = { key: "radar", api: "/api/premium/map/radar", opacity: 0.7 };
@@ -163,7 +163,10 @@ export class PictureLayer {
   } // prettier-ignore
 
   /** Fetches the PNG, recolours its pixels, and returns a blob: URL of the result. */
-  private async recolour(url: string, transform: (px: Uint8ClampedArray) => void): Promise<string> {
+  private async recolour(
+    url: string,
+    transform: (px: Uint8ClampedArray, width: number) => void,
+  ): Promise<string> {
     const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) throw new Error(String(res.status));
     const bmp = await createImageBitmap(await res.blob());
@@ -175,7 +178,7 @@ export class PictureLayer {
     ctx.drawImage(bmp, 0, 0);
     bmp.close();
     const img = ctx.getImageData(0, 0, c.width, c.height);
-    transform(img.data);
+    transform(img.data, c.width);
     ctx.putImageData(img, 0, 0);
     const out = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
     if (!out) throw new Error("no blob");
