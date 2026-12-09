@@ -50,6 +50,8 @@ const PREMIUM_ROUTES = [
   `/api/premium/map/radar/image?bbox=-100,30,-95,35&w=400&h=300&t=${new Date(Date.now() - 600_000).toISOString().slice(0, 19)}Z`,
   // v3 Phase 16 live map: the buoys & coast layer (NDBC latest readings as GeoJSON)
   "/api/premium/map/buoys",
+  // the map's station popup: everything one NOAA buoy reported (its own NDBC file)
+  "/api/premium/map/buoys/42035",
   // v3 Phase 16 live map: the fronts layer (WPC surface analysis as GeoJSON)
   "/api/premium/map/fronts",
   // v3 Phase 16 live map: the clouds layer (newest time, and the picture of a view)
@@ -836,6 +838,21 @@ test.describe("live map, nearby stations (v3 Phase 12 F)", () => {
       const popup = page.getByTestId("buoy-popup");
       await expect(popup).toContainText(`${at!.id} · `);
       await expect(popup).toContainText(/\d{2}:\d{2}Z · NOAA /);
+      // then everything the station reported, from its own file (if NOAA answers)
+      const detail = await page.request.get(`/api/premium/map/buoys/${at!.id}`);
+      if (detail.ok()) {
+        const d = await detail.json();
+        expect(Object.keys(d.latest).sort()).toEqual(["air_f", "dew_f", "pressure", "sea_f", "vis_nmi", "water_level_ft", "waves", "wind"]);
+        if (Object.values(d.latest).some(Boolean)) {
+          await expect(popup).toHaveAttribute("data-detail", "on", { timeout: 15_000 });
+          await expect(page.getByTestId("buoy-detail")).toContainText(/^(Sea|Air|Dew|Wind|Waves|Pressure|Visibility|Water level)/);
+          await expect(popup).toContainText(/Latest \d{2}:\d{2}Z · NOAA .*· values from the last 3 h/);
+        }
+      } else {
+        expect(detail.status()).toBe(502);
+      }
+      expect((await page.request.get("/api/premium/map/buoys/ZZZZ9")).status()).toBe(404);
+      expect((await page.request.get("/api/premium/map/buoys/a%20b")).status()).toBe(400);
     }
     await layers.click();
     await page.getByTestId("map-layers").getByRole("switch", { name: "Buoys & coast" }).uncheck();
