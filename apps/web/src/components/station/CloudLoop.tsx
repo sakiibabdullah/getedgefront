@@ -134,7 +134,7 @@ function useFrames(d: CloudLoopResponse, kind: CloudKind, r: number): Record<str
               if (data.data[i + 3] && cloudAmount(data.data[i]!) > 0) cl++;
             }
           }
-          cloudsToAlpha(data.data);
+          cloudsToAlpha(data.data, W);
           ctx.putImageData(data, 0, 0);
           c.toBlob((b) => {
             if (!b) return put(key, "error");

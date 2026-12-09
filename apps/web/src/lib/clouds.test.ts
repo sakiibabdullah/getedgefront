@@ -7,6 +7,8 @@ import {
   CLOUDS_LAYER,
   CLOUDS_WMS,
   cloudsToAlpha,
+  EDGE_FADE_PX,
+  edgeFade,
   FAINT,
   MAX_ALPHA,
   THICK,
@@ -21,7 +23,7 @@ describe("clouds layer (v3 Phase 16)", () => {
     const p = px([60, 255], [CLEAR, 255], [(CLEAR + THICK) / 2, 255], [THICK, 255], [250, 255], [250, 0]);
     cloudsToAlpha(p);
     const alpha = [3, 7, 11, 15, 19, 23].map((i) => p[i]);
-    expect(alpha).toEqual([0, 0, Math.round(0.5 * MAX_ALPHA * 255), Math.round(MAX_ALPHA * 255), Math.round(MAX_ALPHA * 255), 0]);
+    expect(alpha).toEqual([0, 0, Math.round(cloudAmount(Math.round((CLEAR + THICK) / 2)) * MAX_ALPHA * 255), Math.round(MAX_ALPHA * 255), Math.round(MAX_ALPHA * 255), 0]);
     expect([...p.slice(8, 11)]).toEqual([...CLOUD_RGB]); // every pixel takes the cloud grey
   }); // prettier-ignore
 
@@ -51,4 +53,30 @@ describe("sunAltitude", () => {
     ).toBeLessThan(1.5);
     expect(sunAltitude(33.94, -118.39, Date.parse("2026-12-09T07:50:00Z"))).toBeLessThan(-60);
   });
+});
+
+describe("clouds fade out at the edge of NOAA's picture (owner review 2026-12-09)", () => {
+  // One column, 120 rows: the top 20 rows empty (north of NOAA's coverage), then thick cloud.
+  const W = 1;
+  const H = 120;
+  const column = () =>
+    px(...Array.from({ length: H }, (_, y): [number, number] => (y < 20 ? [0, 0] : [THICK, 255])));
+  it("cloud next to the empty rows fades in over EDGE_FADE_PX", () => {
+    const p = column();
+    cloudsToAlpha(p, W);
+    const a = (y: number) => p[y * 4 + 3]!;
+    const full = Math.round(MAX_ALPHA * 255);
+    expect(a(19)).toBe(0);
+    expect(a(20)).toBe(Math.round((1 / EDGE_FADE_PX) * MAX_ALPHA * 255));
+    expect(a(20 + EDGE_FADE_PX / 2)).toBe(Math.round(((EDGE_FADE_PX / 2 + 1) / EDGE_FADE_PX) * MAX_ALPHA * 255));
+    expect(a(20 + EDGE_FADE_PX)).toBe(full);
+    expect(a(H - 1)).toBe(full);
+  }); // prettier-ignore
+  it("a picture with no empty pixel keeps its full strength; without a width nothing fades", () => {
+    const solid = px(...Array.from({ length: 50 }, (): [number, number] => [THICK, 255]));
+    expect([...edgeFade(solid, 5)].every((v) => v === 1)).toBe(true);
+    const p = column();
+    cloudsToAlpha(p);
+    expect(p[20 * 4 + 3]).toBe(Math.round(MAX_ALPHA * 255));
+  }); // prettier-ignore
 });
