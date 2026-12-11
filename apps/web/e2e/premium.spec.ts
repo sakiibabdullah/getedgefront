@@ -40,6 +40,9 @@ const PREMIUM_ROUTES = [
   "/api/premium/stations/KDFW/forecast/evolution",
   // v3 Phase 15
   "/api/premium/stations/KDFW/precip",
+  // station tabs: the Overview's "At a glance" tiles (one call)
+  "/api/premium/stations/KDFW/glance",
+  "/api/premium/stations/KLAX/glance",
   // v3 Phase 16 page: the satellite loop (frame times, and one infrared frame from 30 minutes ago)
   "/api/premium/stations/KDFW/clouds",
   `/api/premium/stations/KDFW/clouds/frame?t=${new Date(Date.now() - 1_800_000).toISOString().slice(0, 19)}Z&kind=ir`,
@@ -84,7 +87,14 @@ async function expect403(request: APIRequestContext) {
 
 /** The server HTML and the RSC payload of the public pages never contain 5-minute values. */
 async function expectNoPremiumInHtml(request: APIRequestContext) {
-  for (const path of ["/", "/station/KDFW", "/station/KSEA", "/map"]) {
+  // every station tab (owner 2026-12-09), for an inland and a coastal station
+  const tabs = ["", "/observations", "/forecasts", "/nearby", "/climate", "/rain", "/satellite"];
+  for (const path of [
+    "/",
+    ...tabs.map((t) => `/station/KDFW${t}`),
+    ...tabs.map((t) => `/station/KSEA${t}`),
+    "/map",
+  ]) {
     for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
       const body = await (await request.get(path, { headers })).text();
       for (const m of PREMIUM_MARKERS) expect(body, `${path} ${JSON.stringify(headers)} has ${m}`).not.toContain(m); // prettier-ignore
@@ -95,12 +105,21 @@ async function expectNoPremiumInHtml(request: APIRequestContext) {
 async function visitPublicPages(page: Page) {
   await page.goto("/station/KDFW");
   await expect(page.getByRole("heading", { name: "Current temperature" })).toBeVisible();
+  await toTab(page, "observations");
   await page.getByRole("heading", { name: "Observed conditions" }).scrollIntoViewIfNeeded();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Settlement stations" })).toBeVisible();
   await page.goto("/map");
   await expect(page.getByTestId("map-teaser")).toBeVisible();
   await page.waitForTimeout(1500);
+}
+
+/** Station tabs (owner 2026-12-09): open a tab of the station the page is on (no-op if open). */
+async function toTab(page: Page, slug: string) {
+  const m = /\/station\/(K[A-Z0-9]{3})/.exec(page.url());
+  if (!m) throw new Error(`not on a station page: ${page.url()}`);
+  if (new URL(page.url()).pathname === `/station/${m[1]}/${slug}`) return;
+  await page.goto(`/station/${m[1]}/${slug}`);
 }
 
 async function axe(page: Page, label: string) {
@@ -119,7 +138,7 @@ test.describe("gating and leaks", () => {
     const urls = recordRequests(page);
     await visitPublicPages(page);
     expect(urls.filter((u) => u.includes("/api/premium/") || u.includes("openfreemap") || u.includes("/vendor/maplibre"))).toEqual([]);
-    await page.goto("/station/KDFW");
+    await page.goto("/station/KDFW/observations");
     const locked = page.getByRole("button", { name: /5-minute · Premium/ });
     await locked.scrollIntoViewIfNeeded();
     await expect(locked).toHaveAttribute("aria-disabled", "true");
@@ -192,14 +211,18 @@ test.describe("station page, Premium", () => {
     await expect(page.getByRole("note")).toBeHidden();
     await expect(info_).toBeFocused();
     // chart: 5-minute by default, METAR one click away
+    await toTab(page, "observations");
     await page.getByRole("heading", { name: "Observed conditions" }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: "5-minute", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText(/\d+ five-minute readings in the last 24 h/)).toBeVisible();
     await expect(page.getByText(/; \d+ hourly METAR reports marked/)).toBeVisible();
     await page.getByRole("button", { name: "Hourly METAR", exact: true }).click();
     await expect(page.getByText(/\d+ reports in the last 24 h/)).toBeVisible();
+    await axe(page, "observations premium");
+    // the model guidance chart (Forecasts tab) draws the observed line from the 5-minute data
+    await toTab(page, "forecasts");
     await expect(page.getByTestId("observed-legend")).toHaveText(/Observed \(5-min\)/, { timeout: 20_000 });
-    await axe(page, "station premium");
+    await axe(page, "forecasts premium");
   }); // prettier-ignore
 
   test("stale 5-minute data: greyed cards, never METAR numbers inside them", async ({
@@ -219,6 +242,7 @@ test.describe("station page, Premium", () => {
     await page.goto("/station/KNYC");
     await expect(page.getByText(NOTE).first()).toBeVisible();
     await expect(page.getByTestId("premium-now")).toHaveCount(0);
+    await toTab(page, "observations");
     await page.getByRole("heading", { name: "Observed conditions" }).scrollIntoViewIfNeeded();
     await expect(page.locator("#chart-not-in-feed")).toContainText(NOTE);
     await expect(page.getByRole("button", { name: "Hourly METAR", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -231,6 +255,7 @@ test.describe("station page, Premium", () => {
   test("free users see the same note on the locked tab of KNYC and KBKF (no trial pitch)", async ({ page }) => {
     for (const id of ["KNYC", "KBKF"]) {
       await page.goto(`/station/${id}`);
+      await toTab(page, "observations");
       await page.getByRole("heading", { name: "Observed conditions" }).scrollIntoViewIfNeeded();
       const tab = page.getByRole("button", { name: /5-minute · Premium/ });
       await expect(tab).toHaveAttribute("aria-disabled", "true");
@@ -238,6 +263,7 @@ test.describe("station page, Premium", () => {
       await expect(page.locator("#chart-teaser")).toHaveCount(0);
     }
     await page.goto("/station/KDFW"); // a station in the feed keeps the teaser
+    await toTab(page, "observations");
     await page.getByRole("heading", { name: "Observed conditions" }).scrollIntoViewIfNeeded();
     await expect(page.locator("#chart-teaser")).toBeVisible();
   }); // prettier-ignore
@@ -417,6 +443,7 @@ test.describe("5-minute readings table", () => {
   test("Premium: rows newest first, hour dividers, QC chip, conversion tooltip, ranges, no Raw view", async ({ page }, info) => {
     await userIn(page, info, "trialing");
     await page.goto("/station/KDFW");
+    await toTab(page, "observations");
     const sec = page.getByTestId("hf-readings");
     await sec.scrollIntoViewIfNeeded();
     await expect(sec.getByRole("heading", { name: "5-minute readings" })).toBeVisible();
@@ -442,10 +469,12 @@ test.describe("5-minute readings table", () => {
   test("stale station: the header says delayed; a gap shows as one muted row", async ({ page }, info) => {
     await userIn(page, info, "trialing");
     await page.goto("/station/KSEA");
+    await toTab(page, "observations");
     const sec = page.getByTestId("hf-readings");
     await sec.scrollIntoViewIfNeeded();
     await expect(sec.getByTestId("hf-latest")).toContainText(/ · delayed$/);
     await page.goto("/station/KBOS");
+    await toTab(page, "observations");
     const bos = page.getByTestId("hf-readings");
     await bos.scrollIntoViewIfNeeded();
     await bos.getByRole("button", { name: "Show 6 hours" }).click();
@@ -454,17 +483,19 @@ test.describe("5-minute readings table", () => {
 
   test("free and signed out: a locked block with placeholder bars only; KNYC: the note", async ({ page }, info) => {
     await page.goto("/station/KDFW");
+    await toTab(page, "observations");
     const sec = page.getByTestId("hf-readings");
     await sec.scrollIntoViewIfNeeded();
     await expect(sec.getByTestId("hf-locked")).toBeVisible();
     await expect(sec.getByTestId("hf-locked")).toHaveText(/^Every 5-minute reading for this station, newest firstStart 7-day free trial$/);
     await expect(sec.getByTestId("hf-row")).toHaveCount(0);
     await page.goto("/station/KNYC");
+    await toTab(page, "observations");
     await page.getByTestId("hf-readings").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("hf-not-in-feed")).toHaveText("This station isn't in the 5-minute feed.");
     await expect(page.getByTestId("hf-locked")).toHaveCount(0);
     await userIn(page, info, "trialing");
-    await page.goto("/station/KNYC");
+    await page.goto("/station/KNYC/observations");
     await expect(page.getByTestId("hf-not-in-feed")).toBeAttached();
     await expect(page.getByTestId("hf-row")).toHaveCount(0);
   }); // prettier-ignore
@@ -521,6 +552,7 @@ test.describe("Nearby stations (v3 Phase 12)", () => {
   test("Premium: upwind first, the notice, 30-min change, no recent reading, the sketch", async ({ page }, info) => {
     await userIn(page, info, "trialing");
     await page.goto("/station/KDFW");
+    await toTab(page, "nearby");
     const sec = page.getByTestId("nearby");
     await sec.scrollIntoViewIfNeeded();
     await expect(sec.getByRole("heading", { name: "Nearby stations" })).toBeVisible();
@@ -542,6 +574,7 @@ test.describe("Nearby stations (v3 Phase 12)", () => {
       if (state !== "signed-out") await userIn(page, info, state);
       const urls = recordRequests(page);
       await page.goto("/station/KDFW");
+      await toTab(page, "nearby");
       const sec = page.getByTestId("nearby");
       await sec.scrollIntoViewIfNeeded();
       await expect(sec.getByTestId("nearby-locked")).toBeVisible();
@@ -549,7 +582,10 @@ test.describe("Nearby stations (v3 Phase 12)", () => {
       // the shared trial button: "Start 7-day free trial", or "See Premium" once the trial is used
       await expect(sec.getByTestId("nearby-locked").locator("a, button").first()).toBeVisible();
       await expect(sec.getByTestId("nearby-notice")).toHaveCount(0);
-      expect(urls.filter((u) => u.includes("/nearby"))).toEqual([]);
+      expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+      // station tabs: the free view first, then the tab's locked box
+      await expect(page.getByTestId("tab-nearby-free").getByTestId("nearby")).toBeVisible();
+      await expect(page.getByTestId("tab-nearby-locked").getByTestId("tab-lock")).toContainText("Nearby stations are Premium");
       await expect403(page.request);
     }); // prettier-ignore
   }
@@ -924,11 +960,11 @@ test.describe("Climate page (v3 Phase 13)", () => {
       if (state === "free") await userIn(page, info, "free");
       const urls = recordRequests(page);
       await page.goto("/station/KDFW/climate");
-      await expect(page.getByRole("heading", { level: 1, name: "Climate" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 2, name: "Climate" })).toBeVisible();
       await expect(page.getByTestId("climate-free-normal")).toContainText("60°");
       await expect(page.getByTestId("climate-free-record-high")).toContainText("84° (1998, 2017)");
       await expect(page.getByTestId("climate-free-ytd")).toContainText(/(warmer|colder) than normal|at the normal high/);
-      await expect(page.getByTestId("climate-locked")).toContainText("Climate charts are Premium");
+      await expect(page.getByTestId("tab-climate-locked").getByTestId("tab-lock")).toContainText("Climate charts are Premium");
       await expect(page.getByTestId("climate-glance")).toHaveCount(0);
       expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
       await axe(page, `climate ${state}`);
@@ -986,21 +1022,20 @@ test.describe("Forecasts, rain and snow on the station page (v3 Phase 14/15)", (
       if (state === "free") await userIn(page, info, "free");
       const urls = recordRequests(page);
       await page.goto("/station/KDFW");
-      const fc = page.getByTestId("forecast-sections");
-      await fc.scrollIntoViewIfNeeded();
-      await expect(fc.getByRole("heading", { level: 2, name: "Forecasts" })).toBeVisible();
-      await expect(page.getByTestId("fc-ranges-locked")).toContainText("Forecast ranges are Premium");
-      await expect(page.getByTestId("fc-accuracy-locked")).toContainText("Which model has been closest at this station");
+      await toTab(page, "forecasts");
+      // station tabs: Forecasts is a Premium tab; free and signed out get its locked box only
+      await expect(page.getByTestId("tab-forecasts-locked").getByTestId("tab-lock")).toContainText("Forecast tools are Premium");
+      await expect(page.getByTestId("tab-forecasts-locked")).toContainText("NBM ranges, how much higher it can get today, NWS forecast changes and model accuracy.");
+      await expect(page.getByTestId("forecast-sections")).toHaveCount(0);
       await expect(page.getByTestId("fc-ranges")).toHaveCount(0);
-      const rain = page.getByTestId("rain-section");
-      await rain.scrollIntoViewIfNeeded();
+      // Rain & snow: the free parts (rain-market station, trace note), then the locked box
+      await toTab(page, "rain");
       await expect(page.getByTestId("rain-market")).toContainText("Kalshi uses KDFW (Dallas/Fort Worth)");
       await expect(page.getByTestId("rain-market")).not.toContainText("our reading");
       await expect(page.getByTestId("rain-trace-note")).toContainText('counts as 0.00 in in totals');
-      await expect(page.getByTestId("rain-days-locked")).toContainText("Rain tracking is Premium");
-      await expect(page.getByTestId("radar-locked")).toContainText("Radar is Premium");
-      await expect(page.getByTestId("rain-snow-locked")).toContainText("Snowfall and depth from the daily climate reports.");
+      await expect(page.getByTestId("tab-rain-locked").getByTestId("tab-lock")).toContainText("Rain tracking is Premium");
       await expect(page.getByTestId("rain-cards")).toHaveCount(0);
+      await expect(page.getByTestId("radar")).toHaveCount(0);
       expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
       await axe(page, `forecast and rain ${state}`);
     }); // prettier-ignore
@@ -1009,7 +1044,7 @@ test.describe("Forecasts, rain and snow on the station page (v3 Phase 14/15)", (
   test("Premium: the four forecast cards and the rain cards, each with its text, and the radar", async ({ page }, info) => {
     await userIn(page, info, "trialing");
     const urls = recordRequests(page);
-    await page.goto("/station/KDFW");
+    await page.goto("/station/KDFW/forecasts");
     const ranges = page.getByTestId("fc-ranges");
     await ranges.scrollIntoViewIfNeeded();
     await expect(page.getByTestId("fc-ranges-note")).toContainText("not the midnight-to-midnight climate-day high");
@@ -1023,6 +1058,7 @@ test.describe("Forecasts, rain and snow on the station page (v3 Phase 14/15)", (
     await expect(acc.getByRole("button", { name: "Daily high, next day" })).toHaveAttribute("aria-pressed", "true");
     await acc.getByRole("button", { name: "90 days" }).click();
     await expect(page.getByTestId("fc-accuracy-note")).toContainText("Past accuracy doesn't predict the next forecast.");
+    await toTab(page, "rain");
     await page.getByTestId("rain-section").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("rain-today")).toContainText("Sum of hourly METAR groups");
     await expect(page.getByTestId("rain-normal")).toBeVisible();
@@ -1047,7 +1083,7 @@ test.describe("Forecasts, rain and snow on the station page (v3 Phase 14/15)", (
   }); // prettier-ignore
 
   test("Chicago: Kalshi's rain market is on KORD, so KMDW points there", async ({ page }) => {
-    await page.goto("/station/KMDW");
+    await page.goto("/station/KMDW/rain"); // a free part of the Rain & snow tab
     const m = page.getByTestId("rain-market");
     await m.scrollIntoViewIfNeeded();
     await expect(m).toContainText("Kalshi's Chicago rain market uses KORD (O'Hare)");
@@ -1056,27 +1092,26 @@ test.describe("Forecasts, rain and snow on the station page (v3 Phase 14/15)", (
 });
 
 test.describe("sea-breeze panel (v3 Phase 16)", () => {
-  test("signed out: a locked teaser on coastal stations only, no Premium requests", async ({ page }) => {
+  test("signed out: the Satellite & sea tab's locked box on coastal stations only, no Premium requests", async ({ page }) => {
     const urls = recordRequests(page);
-    await page.goto("/station/KLAX");
-    const sb = page.getByTestId("sea-breeze");
-    await sb.scrollIntoViewIfNeeded();
-    await expect(sb.getByRole("heading", { level: 2, name: "Sea breeze" })).toBeVisible();
-    await expect(page.getByTestId("sea-breeze-locked")).toContainText("Sea breeze is Premium");
+    await page.goto("/station/KLAX/satellite");
+    await expect(page.getByTestId("tab-satellite-locked").getByRole("heading", { level: 2, name: "Satellite & sea" })).toBeVisible();
+    await expect(page.getByTestId("tab-satellite-locked").getByTestId("tab-lock")).toContainText("Satellite & sea are Premium");
+    await expect(page.getByTestId("tab-satellite-locked")).toContainText("Satellite cloud loop and the sea-breeze panel.");
     await expect(page.getByTestId("sea-breeze-cards")).toHaveCount(0);
     expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
     await axe(page, "sea breeze signed-out");
-    await page.goto("/station/KMDW");
-    await expect(page.getByTestId("sea-breeze").getByRole("heading", { level: 2, name: "Lake breeze" })).toBeAttached();
-    await page.goto("/station/KDFW");
-    await expect(page.getByTestId("rain-section")).toBeAttached();
-    await expect(page.getByTestId("sea-breeze")).toHaveCount(0);
+    await page.goto("/station/KMDW/satellite");
+    await expect(page.getByTestId("tab-satellite-locked").getByTestId("tab-lock")).toContainText("Satellite & lake are Premium");
+    await page.goto("/station/KDFW/satellite");
+    await expect(page.getByTestId("tab-satellite-locked").getByTestId("tab-lock")).toContainText("Satellite is Premium");
     expect((await page.request.get("/api/premium/stations/KDFW/sea-breeze")).status()).toBe(404);
   }); // prettier-ignore
 
   test("Premium: wind at the station, the water station's readings, the rose and 24 hours of wind, each with its source", async ({ page }, info) => {
     await userIn(page, info, "trialing");
     await page.goto("/station/KLAX");
+    await toTab(page, "satellite");
     const sb = page.getByTestId("sea-breeze");
     await sb.scrollIntoViewIfNeeded();
     await expect(page.getByTestId("sea-breeze-cards")).toBeVisible({ timeout: 20_000 });
@@ -1102,13 +1137,11 @@ test.describe("sea-breeze panel (v3 Phase 16)", () => {
 });
 
 test.describe("satellite loop (v3 Phase 16)", () => {
-  test("signed out: a locked teaser, no Premium requests", async ({ page }) => {
+  test("signed out: the Satellite tab's locked box, no Premium requests", async ({ page }) => {
     const urls = recordRequests(page);
-    await page.goto("/station/KDFW");
-    const sat = page.getByTestId("satellite");
-    await sat.scrollIntoViewIfNeeded();
-    await expect(sat.getByRole("heading", { level: 2, name: "Satellite" })).toBeVisible();
-    await expect(page.getByTestId("satellite-locked")).toContainText("Satellite is Premium");
+    await page.goto("/station/KDFW/satellite");
+    await expect(page.getByTestId("tab-satellite-locked").getByRole("heading", { level: 2, name: "Satellite" })).toBeVisible();
+    await expect(page.getByTestId("tab-satellite-locked").getByTestId("tab-lock")).toContainText("Satellite is Premium");
     await expect(page.getByTestId("cloud-loop")).toHaveCount(0);
     expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
     await axe(page, "satellite signed-out");
@@ -1117,6 +1150,7 @@ test.describe("satellite loop (v3 Phase 16)", () => {
   test("Premium: 12 frames 15 minutes apart, infrared and visible, play/pause, captioned", async ({ page }, info) => {
     await userIn(page, info, "trialing");
     await page.goto("/station/KDFW");
+    await toTab(page, "satellite");
     const sat = page.getByTestId("satellite");
     await sat.scrollIntoViewIfNeeded();
     await expect(page.getByTestId("cloud-source")).toContainText("Satellite: NOAA nowCOAST, GOES East & West infrared and visible imagery");
@@ -1149,5 +1183,182 @@ test.describe("satellite loop (v3 Phase 16)", () => {
     if (png.ok()) expect(png.headers()["content-type"]).toBe("image/png");
     expect((await page.request.get(`/api/premium/stations/KDFW/clouds/frame?t=${encodeURIComponent(body.frames[0])}&kind=xx`)).status()).toBe(400);
     await axe(page, "satellite premium");
+  }); // prettier-ignore
+});
+
+// ---------------------------------------------------------------- station tabs (owner 2026-12-09)
+
+const TABS = [
+  { slug: "", name: "Overview", premium: false, lock: null },
+  { slug: "/observations", name: "Observations", premium: false, lock: null },
+  { slug: "/forecasts", name: "Forecasts", premium: true, lock: "Forecast tools are Premium" },
+  { slug: "/nearby", name: "Nearby", premium: true, lock: "Nearby stations are Premium" },
+  { slug: "/climate", name: "Climate", premium: true, lock: "Climate charts are Premium" },
+  { slug: "/rain", name: "Rain & snow", premium: true, lock: "Rain tracking is Premium" },
+  {
+    slug: "/satellite",
+    name: "Satellite & sea",
+    premium: true,
+    lock: "Satellite & sea are Premium",
+  },
+] as const;
+
+test.describe("station tabs (owner 2026-12-09)", () => {
+  for (const state of ["signed-out", "free", "expired", "trialing"] as const) {
+    test(`${state}: every tab, its title, canonical, tab bar, content or lock`, async ({ page }, info) => {
+      test.setTimeout(120_000);
+      const premium = state === "trialing";
+      if (state !== "signed-out") await userIn(page, info, state);
+      const urls = recordRequests(page);
+      for (const t of TABS) {
+        await page.goto(`/station/KLAX${t.slug}`);
+        const label = t.name;
+        await expect(page).toHaveTitle(t.slug ? `KLAX ${label} | EdgeFront` : /^KLAX Los Angeles Intl — live METAR/);
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://getedgefront.com/station/KLAX${t.slug}`);
+        await expect(page.getByRole("heading", { level: 1, name: "KLAX" })).toBeVisible();
+        const nav = page.getByRole("navigation", { name: "Station sections" });
+        await expect(nav.getByRole("link")).toHaveCount(7);
+        await expect(nav.getByRole("link", { name: new RegExp(`^${label.replace("&", "\\&")}`) })).toHaveAttribute("aria-current", "page");
+        await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+        // PREMIUM tags: free and signed-out only
+        await expect(nav.getByText("PREMIUM", { exact: true })).toHaveCount(premium ? 0 : 5);
+        if (t.lock) {
+          const key = t.slug.slice(1);
+          if (premium) await expect(page.getByTestId(`tab-${key}-locked`)).toHaveCount(0);
+          else {
+            await expect(page.getByTestId(`tab-${key}-locked`).getByTestId("tab-lock")).toContainText(t.lock);
+            // the shared trial button: "Start 7-day free trial", or a subscribe link once the trial is used
+            await expect(page.getByTestId(`tab-${key}-locked`).getByTestId("tab-lock").locator("a, button").first()).toBeVisible();
+            if (state !== "expired") await expect(page.getByTestId(`tab-${key}-locked`).getByTestId("tab-lock")).toContainText("Start 7-day free trial");
+          }
+        }
+      }
+      // free and signed-out: not one Premium request on any tab
+      if (!premium) expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+      else expect(urls.some((u) => u.includes("/api/premium/stations/KLAX/glance"))).toBe(true);
+    }); // prettier-ignore
+  }
+
+  test("free parts stay free on Rain & snow, Nearby and Climate (no values), and on the Overview", async ({ page }) => {
+    const urls = recordRequests(page);
+    await page.goto("/station/KDFW");
+    await expect(page.getByTestId("overview-rain-market")).toContainText("Rain markets: Kalshi uses KDFW (Dallas/Fort Worth)");
+    await expect(page.getByTestId("premium-tabs-upsell")).toContainText("Premium adds 5 more tabs for this station");
+    await page.goto("/station/KDFW/rain");
+    const rain = page.getByTestId("tab-rain-free");
+    await expect(rain.getByTestId("rain-market")).toContainText("Kalshi uses KDFW (Dallas/Fort Worth)");
+    await expect(rain.getByTestId("rain-market")).not.toContainText("our reading");
+    await expect(rain.getByTestId("rain-trace-note")).toContainText("counts as 0.00 in in totals");
+    await page.goto("/station/KDFW/nearby");
+    const near = page.getByTestId("tab-nearby-free");
+    await expect(near.getByTestId("nearby")).toContainText("km");
+    await expect(near.getByTestId("nearby")).not.toContainText(/\d+°/); // names and distances only
+    await page.goto("/station/KDFW/climate");
+    const clim = page.getByTestId("tab-climate-free");
+    await expect(clim.getByTestId("climate-free-normal")).toBeVisible();
+    await expect(clim.getByTestId("climate-free-record-high")).toBeVisible();
+    await expect(page.getByTestId("tab-climate-locked").getByTestId("tab-lock")).toContainText("Climate charts are Premium");
+    expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+    await axe(page, "climate tab free");
+  }); // prettier-ignore
+
+  test("Overview, Premium: At a glance, four tiles to the tabs, one Premium call", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    const urls = recordRequests(page);
+    await page.goto("/station/KLAX");
+    const g = page.getByTestId("at-a-glance");
+    await expect(g.getByRole("heading", { name: "At a glance" })).toBeVisible();
+    await expect(page.getByTestId("premium-tabs-upsell")).toHaveCount(0);
+    for (const [id, href] of [["glance-nearby", "nearby"], ["glance-forecast", "forecasts"], ["glance-rain", "rain"], ["glance-sky", "satellite"]]) {
+      await expect(page.getByTestId(id)).toHaveAttribute("href", `/station/KLAX/${href}`);
+    }
+    await expect(page.getByTestId("glance-rain")).toContainText(/(\d\.\d\d in|T|M) today/);
+    await expect(page.getByTestId("glance-sky")).toContainText(/Sea (\d+°F|—) · /);
+    const body = await (await page.request.get("/api/premium/stations/KLAX/glance")).json();
+    expect(Object.keys(body).sort()).toEqual(["forecast", "nearby", "rain", "sky", "station_id"]);
+    expect(body.sky?.kind ?? "coastal").toBe("coastal");
+    expect(urls.filter((u) => /\/api\/premium\/stations\/KLAX\/(nearby|precip|forecast|sea-breeze)/.test(u))).toEqual([]); // the tiles' sources stay on the server
+    await page.getByTestId("glance-rain").click();
+    await expect(page).toHaveURL(/\/station\/KLAX\/rain$/);
+    await axe(page, "rain tab premium");
+  }); // prettier-ignore
+
+  test("addresses: unknown tab and station 404, lower case redirects with the tab, inland and lake names", async ({ page, request }) => {
+    expect((await request.get("/station/KLAX/radar")).status()).toBe(404);
+    expect((await request.get("/station/KZZZ/rain")).status()).toBe(404);
+    const r = await request.get("/station/klax/forecasts", { maxRedirects: 0 });
+    expect(r.status()).toBe(308);
+    expect(r.headers()["location"]).toMatch(/\/station\/KLAX\/forecasts$/);
+    await page.goto("/station/KDFW/satellite");
+    await expect(page).toHaveTitle("KDFW Satellite | EdgeFront");
+    await expect(page.getByRole("navigation", { name: "Station sections" }).getByRole("link", { name: /^Satellite( PREMIUM)?$/ })).toHaveAttribute("aria-current", "page");
+    await page.goto("/station/KORD/satellite");
+    await expect(page).toHaveTitle("KORD Satellite & lake | EdgeFront");
+    const sm = await (await request.get("/sitemap.xml")).text();
+    expect(sm.match(/\/station\/K[A-Z0-9]{3}</g)?.length).toBe(28);
+    expect(sm).not.toMatch(/\/station\/K[A-Z0-9]{3}\/(observations|forecasts|nearby|climate|rain|satellite)/);
+  }); // prettier-ignore
+
+  test("old anchors forward to their tab", async ({ page }) => {
+    for (const [hash, slug] of [["nearby", "nearby"], ["rain", "rain"], ["forecasts", "forecasts"], ["sea-breeze", "satellite"], ["climate", "climate"]]) {
+      await page.goto(`/station/KMIA#${hash}`);
+      await expect(page).toHaveURL(new RegExp(`/station/KMIA/${slug}$`));
+    }
+    await page.goto("/station/KMIA#main");
+    await expect(page).toHaveURL(/\/station\/KMIA#main$/); // not a section: stays
+  }); // prettier-ignore
+
+  test("keyboard and screen reader: real links in a named nav, Enter opens a tab, the back button returns", async ({ page }) => {
+    await page.goto("/station/KDFW");
+    const nav = page.getByRole("navigation", { name: "Station sections" });
+    const forecasts = nav.getByRole("link", { name: /^Forecasts/ });
+    await forecasts.focus();
+    await expect(forecasts).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(nav.getByRole("link", { name: /^Nearby/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/station\/KDFW\/nearby$/);
+    await expect(nav.getByRole("link", { name: /^Nearby/ })).toHaveAttribute("aria-current", "page");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/station\/KDFW$/);
+    await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+    await axe(page, "overview signed out");
+  }); // prettier-ignore
+
+  test("polling: only the open tab polls; switching tabs and hiding the page stop it", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await page.addInitScript(() => window.localStorage.setItem("ef:poll-ms", "2000")); // the shortest the hook allows
+    const hits: Record<string, number> = { nearby: 0, precip: 0 };
+    page.on("request", (r) => {
+      if (/\/api\/premium\/stations\/KDFW\/nearby$/.test(r.url())) hits.nearby!++;
+      if (/\/api\/premium\/stations\/KDFW\/precip$/.test(r.url())) hits.precip!++;
+    });
+    await page.goto("/station/KDFW/nearby");
+    await expect.poll(() => hits.nearby, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
+    expect(hits.precip).toBe(0); // other tabs' data is never asked for
+    await page.getByRole("navigation", { name: "Station sections" }).getByRole("link", { name: /^Rain/ }).click();
+    await expect(page).toHaveURL(/\/rain$/);
+    await expect.poll(() => hits.precip, { timeout: 8_000 }).toBeGreaterThanOrEqual(1);
+    const nearbyAtSwitch = hits.nearby;
+    await page.waitForTimeout(4_000);
+    expect(hits.nearby).toBe(nearbyAtSwitch); // the old tab stopped
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const precipHidden = hits.precip;
+    await page.waitForTimeout(4_000);
+    expect(hits.precip).toBe(precipHidden); // hidden: no polling
+  }); // prettier-ignore
+
+  test("sticky: on desktop the station band sticks, on phones only the tab bar", async ({ page }) => {
+    await page.goto("/station/KDFW/observations");
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await page.waitForTimeout(300);
+    const bar = await page.getByTestId("station-tabs-bar").boundingBox();
+    expect(Math.round(bar!.y)).toBeLessThanOrEqual(isPhone(page) ? 0 : 120);
+    const head = page.getByTestId("station-head");
+    if (isPhone(page)) await expect(head).not.toBeInViewport();
+    else await expect(head).toBeInViewport();
   }); // prettier-ignore
 });

@@ -2,39 +2,27 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageShell } from "@/components/Chrome";
 import { ClimateToday } from "@/components/station/ClimateToday";
 import { DailySummaries } from "@/components/station/DailySummaries";
 import { ForecastCard } from "@/components/station/ForecastCard";
-import { ForecastSections } from "@/components/station/ForecastSections";
-import { HfReadings } from "@/components/station/HfReadings";
-import { NearbyStations } from "@/components/station/NearbyStations";
-import { MetarReports } from "@/components/station/MetarReports";
-import { ModelGuidance } from "@/components/station/ModelGuidance";
-import { ObservedChart } from "@/components/station/ObservedChart";
-import { RainSection } from "@/components/station/RainSection";
-import { SatelliteSection } from "@/components/station/SatelliteSection";
-import { SeaBreezeSection } from "@/components/station/SeaBreezeSection";
 import { StationNow } from "@/components/station/StationNow";
 import { VenueView } from "@/components/station/VenueView";
 import { StationSearch } from "@/components/StationSearch";
-import { NoData, Skeleton, UpstreamDown } from "@/components/states";
+import { Skeleton, UpstreamDown } from "@/components/states";
+import { AtAGlance } from "@/components/station/AtAGlance";
+import { RainMarketLine } from "@/components/station/RainSection";
+import { AnchorForward } from "@/components/station/AnchorForward";
 import {
   getClimateToday,
   getCurrent,
   getDaily,
   getForecast,
-  getMetars,
-  getModels,
-  getObserved,
   getStation,
   getStations,
 } from "@/lib/api";
 import registry from "@/generated/stations.json";
-import seaBreeze from "@/generated/sea-breeze.json";
-import { apiInternalUrl } from "@/lib/api";
 import { pageMeta } from "@/lib/site";
-import { formatLocalWithZone, tzAbbrev } from "@/lib/time";
+import { formatLocalWithZone } from "@/lib/time";
 import { VENUE_LABEL, VENUE_ORDER } from "@/lib/venues";
 import type { HighSoFar, StationMeta } from "@/lib/types";
 
@@ -53,23 +41,6 @@ export async function generateMetadata({ params }: PageProps<"/station/[id]">): 
   return pageMeta({ title, description, path: `/station/${st.id}`, defaultImage: false });
 }
 
-/** Every registry station is prerendered. API first (2 s); if the build can't reach it, the
- * list copied from data/stations.yaml at build time (scripts/gen-stations.mjs). */
-export async function generateStaticParams(): Promise<{ id: string }[]> {
-  try {
-    const res = await fetch(`${apiInternalUrl()}/api/v1/stations`, {
-      signal: AbortSignal.timeout(2000),
-    });
-    if (res.ok) {
-      const body = (await res.json()) as { stations: { id: string }[] };
-      if (body.stations.length) return body.stations.map((s) => ({ id: s.id }));
-    }
-  } catch {
-    // fall through to the registry copy
-  }
-  return REGISTRY.map((s) => ({ id: s.id }));
-}
-
 /**
  * Unknown ids are rejected here, before any Suspense boundary streams, so the response is a
  * real HTTP 404 (owner Q21/A4). Known ids are checked against the build-time registry copy;
@@ -79,11 +50,9 @@ export default async function StationPage({ params }: PageProps<"/station/[id]">
   const { id } = await params;
   if (!KNOWN.has(id)) notFound();
   return (
-    <PageShell active="stations" iem ecmwf>
-      <Suspense fallback={<StationSkeleton />}>
-        <StationContent params={params} />
-      </Suspense>
-    </PageShell>
+    <Suspense fallback={<StationSkeleton />}>
+      <StationContent params={params} />
+    </Suspense>
   );
 }
 
@@ -114,20 +83,14 @@ function utcOffsetLabel(min: number): string {
   return `UTC${min < 0 ? "−" : "+"}${Number.isInteger(h) ? h : h.toFixed(1)}`;
 }
 
-function Title({ st }: { st: StationMeta }) {
+/** The station's details (the header carries the id, name and local time). */
+function Details({ st }: { st: StationMeta }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-        <h1 className="font-display text-[40px] font-bold tracking-[-0.03em] sm:text-[46px]">
-          {st.id}
-        </h1>
-        <span className="text-[19px] font-medium">{st.name}</span>
-      </div>
+    <div className="flex flex-col gap-1" data-testid="station-details">
       <div className="flex flex-wrap gap-x-[18px] gap-y-1.5 font-mono text-[12.5px] text-muted">
         {st.official_name ? <span>{st.official_name}</span> : null}
         <span>{fmtLatLon(st.lat, st.lon)}</span>
         {st.elevation_m !== null ? <span>Elev {Math.round(st.elevation_m)} m</span> : null}
-        <span>ASOS</span>
         <span>
           Local standard time {utcOffsetLabel(st.std_utc_offset_minutes)} · {st.tz}
         </span>
@@ -183,15 +146,16 @@ async function StationContent({ params }: { params: PageProps<"/station/[id]">["
   return (
     <main
       id="main"
-      className="mx-auto flex w-full max-w-(--container-content) flex-col gap-6 px-4 pt-7 pb-14 sm:px-8"
+      className="mx-auto flex w-full max-w-(--container-content) flex-col gap-6 px-4 pt-6 pb-14 sm:px-8"
     >
+      <AnchorForward stationId={sid} />
       <StationSearch stations={searchList} size="sm" />
       <div className="flex flex-wrap items-stretch gap-6">
         <section
           aria-label="Current conditions"
           className="flex min-w-0 flex-[999_1_560px] flex-col gap-5"
         >
-          <Title st={st} />
+          <Details st={st} />
           {cur.ok ? (
             <StationNow initial={cur.data} tz={st.tz} />
           ) : (
@@ -202,6 +166,7 @@ async function StationContent({ params }: { params: PageProps<"/station/[id]">["
       </div>
 
       <VenueView stationId={sid} city={st.city} tz={st.tz} initial={cur.ok ? cur.data : null} />
+      <RainMarketLine stationId={sid} city={st.city} />
       <Suspense fallback={<Skeleton className="h-[230px]" label="Loading climate" />}>
         <ClimateSection
           sid={sid}
@@ -210,32 +175,9 @@ async function StationContent({ params }: { params: PageProps<"/station/[id]">["
           high={cur.ok ? cur.data.high_so_far : null}
         />
       </Suspense>
-      <ForecastSections
-        stationId={sid}
-        stdOffsetMin={st.std_utc_offset_minutes}
-        zone={tzAbbrev("2026-01-15T12:00:00Z", st.tz)}
-      />
-      <RainSection
-        stationId={sid}
-        city={st.city}
-        tz={st.tz}
-        stdOffsetMin={st.std_utc_offset_minutes}
-      />
-      <SatelliteSection stationId={sid} tz={st.tz} />
-      {sid in seaBreeze.stations ? <SeaBreezeSection stationId={sid} tz={st.tz} /> : null}
-      <NearbyStations stationId={sid} />
+      <AtAGlance stationId={sid} tz={st.tz} />
       <Suspense fallback={<Skeleton className="h-[260px]" label="Loading daily summaries" />}>
         <DailySection sid={sid} />
-      </Suspense>
-      <HfReadings stationId={sid} tz={st.tz} />
-      <Suspense fallback={<Skeleton className="h-[520px]" label="Loading observed conditions" />}>
-        <ObservedSection sid={sid} tz={st.tz} />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-[420px]" label="Loading METAR reports" />}>
-        <MetarSection sid={sid} tz={st.tz} />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-[560px]" label="Loading model guidance" />}>
-        <ModelSection sid={sid} name={st.name} tz={st.tz} />
       </Suspense>
     </main>
   );
@@ -249,39 +191,4 @@ async function ClimateSection(props: { sid: string; tz: string; off: number; hig
 async function DailySection({ sid }: { sid: string }) {
   const daily = await getDaily(sid);
   return <DailySummaries data={daily.ok ? daily.data : null} stationId={sid} failed={!daily.ok} />;
-}
-
-async function ObservedSection({ sid, tz }: { sid: string; tz: string }) {
-  const obs = await getObserved(sid);
-  if (obs.ok) return <ObservedChart data={obs.data} tz={tz} />;
-  return (
-    <section className="rounded-[14px] border border-border bg-surface p-5">
-      <h2 className="mb-3 font-display text-xl font-semibold">Observed conditions</h2>
-      {obs.notFound ? <NoData what="METAR reports" /> : <UpstreamDown what="The EdgeFront API" />}
-    </section>
-  );
-}
-
-async function MetarSection({ sid, tz }: { sid: string; tz: string }) {
-  const metars = await getMetars(sid);
-  return (
-    <MetarReports
-      data={metars.ok ? metars.data : null}
-      stationId={sid}
-      tz={tz}
-      failed={!metars.ok}
-    />
-  );
-}
-
-async function ModelSection({ sid, name, tz }: { sid: string; name: string; tz: string }) {
-  const models = await getModels(sid);
-  return (
-    <ModelGuidance
-      initial={models.ok ? models.data : null}
-      stationId={sid}
-      stationName={name}
-      tz={tz}
-    />
-  );
 }

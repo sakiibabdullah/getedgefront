@@ -84,7 +84,7 @@ export function RainSection(props: {
 }
 
 /** "Kalshi uses KNYC (Central Park)": the station only, never the market's rules (owner 2026-12-05). */
-function Market({ stationId, city, d }: { stationId: string; city: string; d: PrecipResponse | null }) {
+export function Market({ stationId, city, d }: { stationId: string; city: string; d: PrecipResponse | null }) {
   const k = cityVenues(city)?.kalshi_rain;
   if (!k) return null;
   const place = k.cli.replace(/\s*\(CLI\w+\)$/, "");
@@ -104,6 +104,24 @@ function Market({ stationId, city, d }: { stationId: string; city: string; d: Pr
         ) : null}
       </span>
     </section>
+  );
+} // prettier-ignore
+
+/** The Overview's one free line (owner 2026-12-10): which station Kalshi's rain market uses. */
+export function RainMarketLine({ stationId, city }: { stationId: string; city: string }) {
+  const k = cityVenues(city)?.kalshi_rain;
+  if (!k) return null;
+  const place = k.cli.replace(/\s*\(CLI\w+\)$/, "");
+  return (
+    <p data-testid="overview-rain-market" className="-mt-2 px-1 text-[13.5px] text-text-2">
+      <span className="font-semibold">Rain markets:</span>{" "}
+      {k.station === stationId ? (
+        <>Kalshi uses <b className="font-mono">{k.station}</b> ({place})</>
+      ) : (
+        <>Kalshi&apos;s {city} rain market uses <Link href={`/station/${k.station}`} className="font-mono font-bold">{k.station}</Link> ({place})</>
+      )}
+      {" · "}<Link href={`/station/${stationId}/rain`}>Rain &amp; snow</Link>
+    </p>
   );
 } // prettier-ignore
 
@@ -153,7 +171,7 @@ function Cards({ d, off }: { d: PrecipResponse; off: number }) {
   );
 } // prettier-ignore
 
-function TraceNote() {
+export function TraceNote() {
   return (
     <div className="flex items-start gap-3 rounded-[10px] bg-[#EEF3F8] px-3.5 py-3 text-[13.5px] leading-normal text-[#173B63]" data-testid="rain-trace-note">
       <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className="mt-0.5 flex-none"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M12 11 V17 M12 7.5 V8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>

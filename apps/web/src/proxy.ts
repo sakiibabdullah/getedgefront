@@ -5,6 +5,7 @@ import registry from "@/generated/stations.json";
 import { logJson, rateLimitPerMinute } from "@/lib/deploy";
 import { clientIp, hit } from "@/lib/ratelimit";
 import { securityHeaders } from "@/lib/security";
+import { TAB_SLUGS } from "@/lib/station-tabs";
 
 /**
  * Runs before every page and route (not static assets):
@@ -88,14 +89,18 @@ export function proxy(request: NextRequest) {
   return withHeaders(NextResponse.next(), request);
 }
 
-/** Station pages (/station/ID and its Climate page /station/ID/climate, v3 Phase 13): an unknown
- * id is a 404 before anything renders; a lower-case known id is redirected to upper case. */
+/** Station pages (/station/ID and its tabs /station/ID/{tab}, owner 2026-12-09): an unknown id or
+ * tab is a 404 before anything renders; a lower-case known id is redirected to upper case (the
+ * tab kept). The share images (opengraph-image, twitter-image) pass through. */
 export function stationRoute(
   pathname: string,
   known: Set<string>,
 ): { kind: "pass" } | { kind: "not-found" } | { kind: "redirect"; to: string } {
-  const m = /^\/station\/([^/]+)(\/climate)?\/?$/.exec(pathname);
+  const m = /^\/station\/([^/]+)(\/[^/]+)?\/?$/.exec(pathname);
   if (!m) return { kind: "pass" };
+  const sub = m[2]?.slice(1);
+  if (sub && /^(opengraph-image|twitter-image)/.test(sub)) return { kind: "pass" };
+  if (sub && !TAB_SLUGS.has(sub)) return { kind: "not-found" };
   let raw: string;
   try {
     raw = decodeURIComponent(m[1]!);
