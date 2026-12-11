@@ -49,6 +49,21 @@ describe("station URLs: 404 or redirect before rendering (owner A4; Climate page
     });
     expect(stationRoute("/station/%E0%A4%A", known)).toEqual({ kind: "not-found" }); // bad escape
   });
+  it("every tab passes; an unknown tab is a 404; lower case keeps the tab; share images pass", () => {
+    for (const t of ["observations", "forecasts", "nearby", "climate", "rain", "satellite"]) {
+      expect(stationRoute(`/station/KDFW/${t}`, known)).toEqual({ kind: "pass" });
+      expect(stationRoute(`/station/kdfw/${t}`, known)).toEqual({
+        kind: "redirect",
+        to: `/station/KDFW/${t}`,
+      });
+    }
+    expect(stationRoute("/station/KDFW/radar", known)).toEqual({ kind: "not-found" });
+    expect(stationRoute("/station/KDFW/Forecasts", known)).toEqual({ kind: "not-found" });
+    expect(stationRoute("/station/KZZZ/nearby", known)).toEqual({ kind: "not-found" });
+    expect(stationRoute("/station/KDFW/opengraph-image", known)).toEqual({ kind: "pass" });
+    expect(stationRoute("/station/KDFW/twitter-image-1x2y3z", known)).toEqual({ kind: "pass" });
+    expect(stationRoute("/station/KDFW/rain/extra", known)).toEqual({ kind: "pass" }); // not a station page: Next's own 404
+  });
   it("other paths are left alone", () => {
     expect(stationRoute("/station/KDFW/opengraph-image", known)).toEqual({ kind: "pass" });
     expect(stationRoute("/stations", known)).toEqual({ kind: "pass" });

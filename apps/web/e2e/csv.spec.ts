@@ -53,13 +53,14 @@ test.describe("CSV downloads", () => {
 
   test("the CSV buttons sit in the section headers for Premium only", async ({ page, browser }, info) => {
     await startTrial(page, uniqueEmail(info, "csvbtn"));
-    await page.goto("/station/KDFW");
+    await page.goto("/station/KDFW/observations"); // station tabs: METAR and 5-minute tables
     const metar = page.getByRole("button", { name: "Download CSV: METAR reports, last 7 days" });
     await metar.scrollIntoViewIfNeeded();
     const [file] = await Promise.all([page.waitForEvent("download"), metar.click()]);
     expect(file.suggestedFilename()).toMatch(/^edgefront-KDFW-metars-\d{4}-\d{2}-\d{2}\.csv$/);
-    await expect(page.getByRole("button", { name: "Download CSV: CLI and DSM daily summaries, last 90 days" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Download CSV: 5-minute readings, last 7 days" })).toBeVisible();
+    await page.goto("/station/KDFW"); // daily summaries stay on the Overview
+    await expect(page.getByRole("button", { name: "Download CSV: CLI and DSM daily summaries, last 90 days" })).toBeVisible();
     await page.goto("/station/KDFW/climate");
     await expect(page.getByRole("button", { name: "Download CSV: daily high vs normal, this year" })).toBeVisible();
 
@@ -67,8 +68,11 @@ test.describe("CSV downloads", () => {
     const email = uniqueEmail(info, "csvbtnfree");
     await signUp(free, "Free Reader", email);
     await verify(free, email);
-    await free.goto("/station/KDFW");
+    await free.goto("/station/KDFW/observations");
     await expect(free.getByRole("heading", { name: "Hourly METAR reports" })).toBeVisible();
+    await expect(free.getByRole("button", { name: /^Download CSV/ })).toHaveCount(0);
+    await free.goto("/station/KDFW");
+    await expect(free.getByRole("heading", { name: "Daily summaries" })).toBeVisible();
     await expect(free.getByRole("button", { name: /^Download CSV/ })).toHaveCount(0);
   }); // prettier-ignore
 });

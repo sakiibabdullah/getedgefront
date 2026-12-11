@@ -1,67 +1,38 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ClimateCharts } from "@/components/climate/ClimateCharts";
-import { PageShell } from "@/components/Chrome";
 import { Skeleton, UpstreamDown } from "@/components/states";
 import registry from "@/generated/stations.json";
 import { getClimateToday } from "@/lib/api";
-import { pageMeta } from "@/lib/site";
 import type { ClimateTodayResponse } from "@/lib/types";
+
+import { TabMain, tabMetadata } from "../tab";
 
 const KNOWN = new Map(registry.stations.map((s) => [s.id, s]));
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const NORMAL_SOURCE = { cli: "NWS climate report", acis: "RCC-ACIS 1991–2020" } as const;
 
-export async function generateMetadata({
-  params,
-}: PageProps<"/station/[id]/climate">): Promise<Metadata> {
-  const { id } = await params;
-  const st = KNOWN.get(id.toUpperCase());
-  if (!st) return { title: "Station not found", robots: { index: false } };
-  return pageMeta({
-    title: `${st.id} ${st.name} — climate: normals, records and history`,
-    description: `Normal and record highs and lows for ${st.id} (${st.name}), how often it gets this warm on this date, the warmest months and the year so far, from NOAA RCC-ACIS.`,
-    path: `/station/${st.id}/climate`,
-    defaultImage: false,
-  });
-}
+export const generateMetadata = ({ params }: PageProps<"/station/[id]/climate">) =>
+  tabMetadata(params, "climate");
 
-export function generateStaticParams(): { id: string }[] {
-  return registry.stations.map((s) => ({ id: s.id }));
-}
-
-/** v3 Phase 13: the Climate page (design Climate.dc.html). The first card is free; the charts
- * are Premium (client-loaded, locked teaser for everyone else). */
+/** Climate tab (Premium; owner 2026-12-09): the Phase 13 Climate page content (design
+ * Climate.dc.html). Free and signed out: the free card (today's normals, records, year so far),
+ * then the locked box. */
 export default async function ClimatePage({ params }: PageProps<"/station/[id]/climate">) {
   const { id } = await params;
   const st = KNOWN.get(id.toUpperCase());
   if (!st) notFound();
   return (
-    <PageShell active="stations">
-      <main
-        id="main"
-        className="mx-auto flex w-full max-w-(--container-content) flex-col gap-6 px-4 pt-7 pb-14 sm:px-8"
-      >
-        <div className="flex flex-col gap-1">
-          <Link href={`/station/${st.id}`} className="text-[13px]">
-            ← {st.id} station page
-          </Link>
-          <span className="font-mono text-[12.5px] font-semibold tracking-[.04em] text-muted">
-            {st.id} · {st.name}
-          </span>
-          <h1 className="font-display text-[40px] font-bold tracking-[-0.03em]">Climate</h1>
-        </div>
-        <Suspense fallback={<Skeleton className="h-[110px]" label="Loading today's climate" />}>
-          <FreeCard sid={st.id} />
-        </Suspense>
-        <ClimateCharts stationId={st.id} />
-      </main>
-    </PageShell>
+    <TabMain sid={st.id} tabKey="climate" free={<Suspense fallback={<Skeleton className="h-[110px]" label="Loading today's climate" />}><FreeCard sid={st.id} /></Suspense>}>
+      <h2 className="font-display text-[26px] font-bold tracking-[-0.02em]">Climate</h2>
+      <Suspense fallback={<Skeleton className="h-[110px]" label="Loading today's climate" />}>
+        <FreeCard sid={st.id} />
+      </Suspense>
+      <ClimateCharts stationId={st.id} />
+    </TabMain>
   );
-}
+} // prettier-ignore
 
 async function FreeCard({ sid }: { sid: string }) {
   const res = await getClimateToday(sid);
