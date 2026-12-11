@@ -219,15 +219,18 @@ function Days({ d }: { d: PrecipResponse }) {
           );
         })}
       </div>
-      <table className="sr-only">
-        <caption>Daily precipitation, {month}</caption>
-        <thead><tr><th scope="col">Day</th><th scope="col">Inches</th><th scope="col">Source</th></tr></thead>
-        <tbody>
-          {d.days.map((x, i) => (
-            <tr key={x.date}><td>{md(x.date)}</td><td>{x.precip.shown}</td><td>{i === d.days.length - 1 ? "today so far, hourly reports" : x.final ? "climate report" : "no final report"}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      {/* sr-only on a wrapper: a table never shrinks below its rows, so on the table itself it stretched the page */}
+      <div className="sr-only">
+        <table>
+          <caption>Daily precipitation, {month}</caption>
+          <thead><tr><th scope="col">Day</th><th scope="col">Inches</th><th scope="col">Source</th></tr></thead>
+          <tbody>
+            {d.days.map((x, i) => (
+              <tr key={x.date}><td>{md(x.date)}</td><td>{x.precip.shown}</td><td>{i === d.days.length - 1 ? "today so far, hourly reports" : x.final ? "climate report" : "no final report"}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="text-[12.5px] text-text-2" data-testid="rain-days-summary">
         {wet} of {d.days.length} days with measurable rain or snow so far{missing ? `, ${missing} missing` : ""}. * Today so far, from hourly reports. Dashed outline = trace. Daily totals from the CLI{today ? `; ${md(today.date)} is not final` : ""}.
       </p>

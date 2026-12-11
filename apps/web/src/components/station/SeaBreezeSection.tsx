@@ -218,13 +218,16 @@ function WindChart({ d, tz }: { d: SeaBreezeResponse; tz: string }) {
       <p className="text-[12.5px] text-text-2" data-testid="sb-chart-summary">
         Off the water in {off} of {pts.length} readings{all ? ", the whole 24 hours" : since ? `; continuously since ${clock(since, tz)} ${zone(since, tz)}` : ""}. Shaded: directions with at least half of the upwind over water. Calm and variable readings aren&apos;t plotted.
       </p>
-      <table className="sr-only">
-        <caption>Wind at {d.station_id}, last 24 hours</caption>
-        <thead><tr><th scope="col">Time</th><th scope="col">Wind</th><th scope="col">Upwind water</th></tr></thead>
-        <tbody>
-          {d.wind.map((r) => <tr key={r.time}><td>{clock(r.time, tz)}</td><td>{wind(r.dir, r.kt)}</td><td>{r.share === null ? "—" : `${r.share}%`}</td></tr>)}
-        </tbody>
-      </table>
+      {/* sr-only on a wrapper: a table never shrinks below its rows, so on the table itself it stretched the page */}
+      <div className="sr-only">
+        <table>
+          <caption>Wind at {d.station_id}, last 24 hours</caption>
+          <thead><tr><th scope="col">Time</th><th scope="col">Wind</th><th scope="col">Upwind water</th></tr></thead>
+          <tbody>
+            {d.wind.map((r) => <tr key={r.time}><td>{clock(r.time, tz)}</td><td>{wind(r.dir, r.kt)}</td><td>{r.share === null ? "—" : `${r.share}%`}</td></tr>)}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 } // prettier-ignore

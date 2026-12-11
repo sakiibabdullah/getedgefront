@@ -1351,6 +1351,19 @@ test.describe("station tabs (owner 2026-12-09)", () => {
     expect(hits.precip).toBe(precipHidden); // hidden: no polling
   }); // prettier-ignore
 
+  test("no blank space under the footer: hidden tables don't stretch the page (owner 2026-12-11)", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    for (const [path, ready] of [["/station/KLAX/satellite", "sb-chart-summary"], ["/station/KDFW/rain", "rain-days-summary"]] as const) {
+      await page.goto(path);
+      await expect(page.getByTestId(ready)).toBeVisible({ timeout: 20_000 });
+      const { scroll, footer } = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollHeight,
+        footer: Math.ceil(document.querySelector("footer")!.getBoundingClientRect().bottom + window.scrollY),
+      }));
+      expect(scroll, path).toBeLessThanOrEqual(footer + 2);
+    }
+  }); // prettier-ignore
+
   test("sticky: on desktop the station band sticks, on phones only the tab bar", async ({ page }) => {
     await page.goto("/station/KDFW/observations");
     await page.evaluate(() => window.scrollTo(0, 1500));
