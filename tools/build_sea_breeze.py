@@ -3,6 +3,10 @@
 For each coastal station:
 - the NOAA water station whose readings the panel shows (picked by hand below, each with its
   reason; checked against NDBC's station list: it must be a NOAA station);
+- the nearest NOAA offshore buoy (owner 2026-12-11, the tab's buoy readings): the closest NDBC
+  buoy within 150 km whose own realtime file reported sea temperature and waves in the last day
+  (most water stations above are tide gauges, which don't measure waves). None when no such buoy
+  reports at build time (Great Lakes buoys are taken out for the winter: re-run in spring);
 - the "water share" for every 10° of wind direction: how much of the 50 km upwind of the station
   is water, sampled every 1 km on Natural Earth's 1:10m land and lakes (public domain). The panel
   calls a wind "off the water" when at least half of that stretch is water. This says where the
@@ -161,6 +165,50 @@ def ndbc_stations() -> dict[str, dict[str, str]]:
     return out
 
 
+BUOY_KM = 150
+REALTIME = "https://www.ndbc.noaa.gov/data/realtime2/{}.txt"
+
+
+def reports_sea_and_waves(bid: str) -> bool:
+    """The buoy's realtime file has a sea temperature and a wave height in its last ~day of rows."""
+    try:
+        lines = get(REALTIME.format(bid)).decode("utf-8", "replace").splitlines()
+    except Exception:  # a 404 or a timeout: not reporting
+        return False
+    head = lines[0].lstrip("#").split() if lines else []
+    if "WTMP" not in head or "WVHT" not in head:
+        return False
+    wt, wv = head.index("WTMP"), head.index("WVHT")
+    rows = [r.split() for r in lines[2:150]]
+    ok = [r for r in rows if len(r) > max(wt, wv)]
+    return any(r[wt] != "MM" for r in ok) and any(r[wv] != "MM" for r in ok)
+
+
+def offshore_buoy(lat: float, lon: float, meta: dict[str, dict[str, str]]) -> dict[str, Any] | None:
+    cands = []
+    for bid, m in meta.items():
+        if m.get("type") != "buoy" or m.get("owner") != "NDBC":
+            continue
+        try:
+            km, brg = km_brg(lat, lon, float(m["lat"]), float(m["lon"]))
+        except (KeyError, ValueError):
+            continue
+        if km <= BUOY_KM:
+            cands.append((km, brg, bid, m))
+    for km, brg, bid, m in sorted(cands)[:8]:
+        if reports_sea_and_waves(bid):
+            return {
+                "id": bid,
+                "name": m.get("name", bid),
+                "owner": m.get("owner", ""),
+                "lat": float(m["lat"]),
+                "lon": float(m["lon"]),
+                "km": km,
+                "bearing": brg,
+            }
+    return None
+
+
 def main() -> None:
     meta = ndbc_stations()
     with tempfile.TemporaryDirectory() as tmp:
@@ -212,18 +260,21 @@ def main() -> None:
                 "bearing": brg,
                 "why": why,
             },
+            "buoy": offshore_buoy(lat, lon, meta),
             "water_share": share,
         }
-        print(sid, wid, f"{km} km", " ".join(f"{v:3d}" for v in share), flush=True)
+        b = stations[sid]["buoy"]
+        print(sid, wid, f"{km} km", "buoy", b and b["id"], b and b["km"], flush=True)
 
     out = {
         "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "upwind_km": UPWIND_KM,
         "step_deg": STEP_DEG,
         "coastline": "Natural Earth v5.1.2, 1:10m land and lakes (public domain)",
+        "buoys_checked": datetime.now(UTC).strftime("%Y-%m-%d"),
         "stations": stations,
     }
-    OUT.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    OUT.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {OUT.relative_to(REPO)}: {len(stations)} stations")
 
 

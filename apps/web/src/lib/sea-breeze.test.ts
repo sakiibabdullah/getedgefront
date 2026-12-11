@@ -25,6 +25,7 @@ const CFG: CoastalStation = {
   lat: 40.7,
   lon: -74,
   water: { id: "BATN6", name: "8518750 - The Battery, NY", owner: "NOS", lat: 40.7, lon: -74.01, km: 10, bearing: 200, why: "" }, // prettier-ignore
+  buoy: null,
   water_share: SHARE,
 };
 const META = { upwind_km: 50, step_deg: 10, coastline: "Natural Earth" };
