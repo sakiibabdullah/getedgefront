@@ -1,8 +1,9 @@
 {
-  "generated_at": "2026-12-08T15:18:09Z",
+  "generated_at": "2026-12-11T17:11:22Z",
   "upwind_km": 50,
   "step_deg": 10,
   "coastline": "Natural Earth v5.1.2, 1:10m land and lakes (public domain)",
+  "buoys_checked": "2026-12-11",
   "stations": {
     "KBOS": {
       "kind": "sea",
@@ -17,6 +18,15 @@
         "km": 29.6,
         "bearing": 93,
         "why": "Boston Harbor's tide gauges don't report water temperature; the NDBC buoy 30 km east does"
+      },
+      "buoy": {
+        "id": "44013",
+        "name": "BOSTON 16 NM East of Boston, MA",
+        "owner": "NDBC",
+        "lat": 42.346,
+        "lon": -70.651,
+        "km": 29.6,
+        "bearing": 93
       },
       "water_share": [
         0,
@@ -71,6 +81,15 @@
         "bearing": 204,
         "why": "The Battery, the nearest NOAA station with water temperature (New York Harbor)"
       },
+      "buoy": {
+        "id": "44065",
+        "name": "New York Harbor Entrance - 15 NM SE of Breezy Point , NY",
+        "owner": "NDBC",
+        "lat": 40.368,
+        "lon": -73.701,
+        "km": 51.3,
+        "bearing": 154
+      },
       "water_share": [
         12,
         42,
@@ -123,6 +142,15 @@
         "km": 14.2,
         "bearing": 232,
         "why": "The Battery, the nearest NOAA station with water temperature (New York Harbor)"
+      },
+      "buoy": {
+        "id": "44065",
+        "name": "New York Harbor Entrance - 15 NM SE of Breezy Point , NY",
+        "owner": "NDBC",
+        "lat": 40.368,
+        "lon": -73.701,
+        "km": 48.2,
+        "bearing": 162
       },
       "water_share": [
         44,
@@ -177,6 +205,7 @@
         "bearing": 113,
         "why": "Virginia Key, on Biscayne Bay at the ocean inlet"
       },
+      "buoy": null,
       "water_share": [
         0,
         0,
@@ -230,6 +259,7 @@
         "bearing": 113,
         "why": "Mayport, at the St. Johns River mouth on the Atlantic (nearer gauges are up the river)"
       },
+      "buoy": null,
       "water_share": [
         0,
         0,
@@ -282,6 +312,15 @@
         "km": 59.8,
         "bearing": 127,
         "why": "Galveston Pier 21, the nearest NOAA station with water temperature"
+      },
+      "buoy": {
+        "id": "42035",
+        "name": "GALVESTON,TX -  22 NM East of Galveston, TX",
+        "owner": "NDBC",
+        "lat": 29.235,
+        "lon": -94.41,
+        "km": 95.6,
+        "bearing": 118
       },
       "water_share": [
         0,
@@ -336,6 +375,15 @@
         "bearing": 307,
         "why": "Santa Monica Pier, the nearest NOAA station with water temperature"
       },
+      "buoy": {
+        "id": "46025",
+        "name": "Santa Monica Basin - 33NM WSW of Santa Monica, CA",
+        "owner": "NDBC",
+        "lat": 33.765,
+        "lon": -119.077,
+        "km": 66.4,
+        "bearing": 253
+      },
       "water_share": [
         0,
         0,
@@ -388,6 +436,15 @@
         "km": 17.9,
         "bearing": 19,
         "why": "Alameda, the nearest NOAA station with water temperature (San Francisco Bay)"
+      },
+      "buoy": {
+        "id": "46026",
+        "name": "SAN FRANCISCO - 18NM West of San Francisco, CA",
+        "owner": "NDBC",
+        "lat": 37.75,
+        "lon": -122.838,
+        "km": 44.0,
+        "bearing": 289
       },
       "water_share": [
         68,
@@ -442,6 +499,15 @@
         "bearing": 201,
         "why": "Tacoma, the nearest NOAA station with water temperature (Puget Sound)"
       },
+      "buoy": {
+        "id": "46088",
+        "name": "NEW DUNGENESS - 17 NM NE of Port Angeles, WA",
+        "owner": "NDBC",
+        "lat": 48.332,
+        "lon": -123.179,
+        "km": 117.9,
+        "bearing": 327
+      },
       "water_share": [
         0,
         0,
@@ -495,6 +561,7 @@
         "bearing": 57,
         "why": "Northerly Isle on Lake Michigan (wind and air only; no NOAA lake temperature nearby)"
       },
+      "buoy": null,
       "water_share": [
         22,
         34,
@@ -548,6 +615,7 @@
         "bearing": 119,
         "why": "Northerly Isle on Lake Michigan (wind and air only; no NOAA lake temperature nearby)"
       },
+      "buoy": null,
       "water_share": [
         0,
         26,

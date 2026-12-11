@@ -1136,6 +1136,55 @@ test.describe("sea-breeze panel (v3 Phase 16)", () => {
   }); // prettier-ignore
 });
 
+test.describe("readings at the water, Satellite & sea tab (owner 2026-12-11)", () => {
+  test("Premium: the water station and the offshore buoy, every value with its time and source", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await page.goto("/station/KLAX/satellite");
+    const sec = page.getByTestId("water-readings");
+    await sec.scrollIntoViewIfNeeded();
+    await expect(sec.getByRole("heading", { level: 2, name: "Readings at the water" })).toBeVisible();
+    const pier = page.getByTestId("water-card-ICAC1");
+    const buoy = page.getByTestId("water-card-46025");
+    await expect(pier).toContainText("SEA-BREEZE WATER STATION");
+    await expect(pier).toContainText("Santa Monica Pier");
+    await expect(pier).toContainText(/ICAC1 · 13 km NW of KLAX · NOAA NOS/);
+    await expect(buoy).toContainText("OFFSHORE BUOY");
+    await expect(buoy).toContainText(/46025 · 66 km [A-Z]+ of KLAX · NOAA NDBC/);
+    // NOAA reachable: the readings, newest time and source; otherwise the card says so
+    for (const card of [pier, buoy]) {
+      await expect(card.getByTestId("water-card-lines").or(card.getByTestId("water-card-none")).or(card.getByText(/unavailable|couldn/i))).toBeVisible({ timeout: 20_000 });
+      if (await card.getByTestId("water-card-lines").count()) {
+        await expect(card.getByTestId("water-card-lines")).toContainText(/^(Sea|Air|Dew|Wind|Waves|Pressure|Visibility|Water level)/);
+        await expect(card).toContainText(/Latest \d{1,2}:\d{2} [AP]M · NOAA (NOS via NOAA NDBC|NDBC)/);
+      }
+    }
+    await expect(page.getByTestId("water-readings-source")).toContainText("Each value is the station's newest in the last 3 hours");
+    await expect(page.getByTestId("water-readings-no-buoy")).toHaveCount(0);
+    await axe(page, "water readings");
+    // Boston: the offshore buoy is also the sea-breeze station, one card
+    await page.goto("/station/KBOS/satellite");
+    await expect(page.getByTestId("water-card-44013")).toContainText("OFFSHORE BUOY · SEA-BREEZE STATION");
+    await expect(page.locator('section[data-testid^="water-card-"]')).toHaveCount(1);
+    // Miami: no NOAA offshore buoy reporting, said so with the date checked
+    await page.goto("/station/KMIA/satellite");
+    await expect(page.getByTestId("water-readings-no-buoy")).toContainText(/No NOAA offshore buoy within 150 km .* Checked \d{4}-\d{2}-\d{2}\./);
+    // Chicago: on the lake; inland: no section
+    await page.goto("/station/KORD/satellite");
+    await expect(page.getByTestId("water-readings").getByRole("heading", { level: 2, name: "Readings on the lake" })).toBeVisible();
+    await page.goto("/station/KDFW/satellite");
+    await expect(page.getByTestId("cloud-source")).toBeVisible();
+    await expect(page.getByTestId("water-readings")).toHaveCount(0);
+  }); // prettier-ignore
+
+  test("free and signed out: no readings and no request", async ({ page }) => {
+    const urls = recordRequests(page);
+    await page.goto("/station/KLAX/satellite");
+    await expect(page.getByTestId("tab-satellite-locked")).toBeVisible();
+    await expect(page.getByTestId("water-readings")).toHaveCount(0);
+    expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+  }); // prettier-ignore
+});
+
 test.describe("satellite loop (v3 Phase 16)", () => {
   test("signed out: the Satellite tab's locked box, no Premium requests", async ({ page }) => {
     const urls = recordRequests(page);

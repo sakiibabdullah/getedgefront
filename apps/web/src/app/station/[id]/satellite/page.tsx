@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Skeleton, UpstreamDown } from "@/components/states";
 import { SatelliteSection } from "@/components/station/SatelliteSection";
 import { SeaBreezeSection } from "@/components/station/SeaBreezeSection";
+import { WaterReadings } from "@/components/station/WaterReadings";
 import { getStation } from "@/lib/api";
 import { isCoastal } from "@/lib/station-tabs";
 
@@ -12,8 +13,9 @@ import { TabMain, tabMetadata } from "../tab";
 export const generateMetadata = ({ params }: PageProps<"/station/[id]/satellite">) =>
   tabMetadata(params, "satellite");
 
-/** Satellite & sea tab (Premium, Phase 16): the GOES cloud loop, plus the sea-breeze panel for
- * coastal stations (data/sea_breeze.json); inland stations get the tab named "Satellite". */
+/** Satellite & sea tab (Premium, Phase 16): the GOES cloud loop, plus for coastal stations
+ * (data/sea_breeze.json) the sea-breeze panel and the readings of the NOAA stations on the water;
+ * inland stations get the tab named "Satellite". */
 export default async function SatellitePage({ params }: PageProps<"/station/[id]/satellite">) {
   const { id } = await params;
   return (
@@ -34,6 +36,7 @@ async function Satellite({ sid }: { sid: string }) {
     <>
       <SatelliteSection stationId={sid} tz={tz} />
       {isCoastal(sid) ? <SeaBreezeSection stationId={sid} tz={tz} /> : null}
+      {isCoastal(sid) ? <WaterReadings stationId={sid} tz={tz} /> : null}
     </>
   );
 }

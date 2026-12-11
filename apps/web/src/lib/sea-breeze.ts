@@ -62,6 +62,9 @@ export interface CoastalStation {
     bearing: number;
     why: string;
   };
+  /** The nearest NOAA offshore buoy reporting sea temperature and waves (tools/build_sea_breeze.py);
+   * null when none within 150 km reported at build time. */
+  buoy: { id: string; name: string; owner: string; lat: number; lon: number; km: number; bearing: number } | null; // prettier-ignore
   water_share: number[];
 }
 
