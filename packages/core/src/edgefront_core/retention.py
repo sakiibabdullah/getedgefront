@@ -1,9 +1,12 @@
 """Nightly retention (CONTEXT §9): prune old rows, log row counts and the database size.
 
-- metar_reports, daily_high_events, cli_products, dsm_products: 400 days
+- metar_reports, daily_high_events, cli_products, dsm_products (raw text included): kept
+  indefinitely (owner 2026-12-12, v4 History tab; was 400 days, nothing had been deleted yet)
 - nws_forecasts: latest 3 per station (already enforced by every forecast ingest; checked here)
 - model_runs / model_run_stations / model_values: latest 4 runs per model (per office for PFM)
-- hf_observations (5-minute data, v2 Phase 9): 7 days; hf_files (processed-file log): 4 days
+- hf_observations (5-minute data, v2 Phase 9): FIVE_MIN_RETENTION_DAYS (default 7, every station),
+  deleted in batches of HF_DELETE_BATCH rows, each its own short transaction, so a large delete
+  never holds a long lock; hf_files (processed-file log): 4 days
 - forecast_dailies (v3 Phase 14): 120 days, pruned by the forecast archive job itself
 - climate_daily / climate_normals (v3 Phase 13): kept (full history; ~100-150 MB)
 - accounts (Better Auth tables, Privacy Policy §5): rate-limit rows whose last request is more than
@@ -19,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import Delete, column, delete, func, select, table, text, update
+from sqlalchemy import Delete, column, delete, func, select, table, text, tuple_
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.sql.expression import TableClause
 
@@ -49,8 +52,8 @@ from edgefront_core.timeutil import utcnow
 
 log = logging.getLogger("edgefront.retention")
 SOURCE = "retention"
-KEEP_DAYS = 400
-HF_KEEP_DAYS = 7
+HF_KEEP_DAYS = 7  # default of FIVE_MIN_RETENTION_DAYS
+HF_DELETE_BATCH = 5_000
 HF_FILES_KEEP_DAYS = 4  # LDM keeps far less; only the change detection needs these rows
 DEFAULT_WARN_BYTES = 3 * 1024**3
 RATE_LIMIT_KEEP = timedelta(days=1)  # Privacy Policy: "Rate-limit records: up to 1 day"
@@ -113,52 +116,47 @@ def iso_ms(d: datetime) -> str:
     return d.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def delete_hf_batches(
+    factory: sessionmaker[Session], cutoff: datetime, batch: int = HF_DELETE_BATCH
+) -> int:
+    """5-minute rows older than `cutoff`, `batch` rows per transaction (by primary key), so each
+    delete is short and never locks the table for long."""
+    total = 0
+    while True:
+        with session_scope(factory) as s:
+            keys = (
+                select(HfObservation.station_id, HfObservation.observed_at)
+                .where(HfObservation.observed_at < cutoff)
+                .limit(batch)
+            )
+            n = _rows(
+                s,
+                delete(HfObservation).where(
+                    tuple_(HfObservation.station_id, HfObservation.observed_at).in_(keys)
+                ),
+            )
+        total += n
+        if n < batch:
+            return total
+
+
 def run_retention(
     factory: sessionmaker[Session],
     now: datetime | None = None,
     warn_bytes: int = DEFAULT_WARN_BYTES,
+    hf_keep_days: int = HF_KEEP_DAYS,
 ) -> RetentionSummary:
     now = now or utcnow()
-    cutoff = now - timedelta(days=KEEP_DAYS)
     out = RetentionSummary()
     try:
+        out.deleted["hf_observations"] = delete_hf_batches(
+            factory, now - timedelta(days=hf_keep_days)
+        )
         with session_scope(factory) as s:
-            old_reports = select(MetarReport.id).where(MetarReport.observed_at < cutoff)
-            out.deleted["daily_high_events"] = _rows(
-                s,
-                delete(DailyHighEvent).where(
-                    (DailyHighEvent.observed_at < cutoff)
-                    | DailyHighEvent.report_id.in_(old_reports)
-                ),
-            )
-            # corrections that point at a report about to be deleted keep their own row
-            s.execute(
-                update(MetarReport)
-                .where(MetarReport.corrects_report_id.in_(old_reports))
-                .values(corrects_report_id=None)
-            )
-            out.deleted["metar_reports"] = _rows(
-                s,
-                delete(MetarReport).where(MetarReport.observed_at < cutoff),
-            )
-            out.deleted["cli_products"] = _rows(
-                s,
-                delete(CliProduct).where(CliProduct.issued_at < cutoff),
-            )
-            out.deleted["dsm_products"] = _rows(
-                s,
-                delete(DsmProduct).where(DsmProduct.issued_at < cutoff),
-            )
             runs = 0
             for m in MODELS:
                 runs += apply_retention(s, m.id)
             out.deleted["model_runs"] = runs
-            out.deleted["hf_observations"] = _rows(
-                s,
-                delete(HfObservation).where(
-                    HfObservation.observed_at < now - timedelta(days=HF_KEEP_DAYS)
-                ),
-            )
             out.deleted["hf_files"] = _rows(
                 s,
                 delete(HfFile).where(HfFile.modified_at < now - timedelta(days=HF_FILES_KEEP_DAYS)),

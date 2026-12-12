@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     stale_metar_minutes: int = 90
     # Nightly retention logs a warning above this size (3 GB of the 5 GB Railway volume).
     db_size_warn_bytes: int = 3 * 1024**3
+    # v4 Part 0 (owner 2026-12-12): days of 5-minute data kept, every station (settlement and
+    # nearby). 7 by the owner's decision; 90 days of the 99 stations would be ~3.1 GB (measured
+    # 2026-12-12: ~27,800 rows a day at ~1.2 KB each).
+    five_min_retention_days: int = 7
 
     heartbeat_seconds: int = 60
     # CI's Docker smoke test runs the worker with upstream jobs off (no CONTACT_EMAIL there, and
@@ -53,6 +57,13 @@ class Settings(BaseSettings):
     # A station's 5-minute data counts as stale after this long (api). Measured 2026-11-28: a
     # reading reaches the LDM file 12 min (P50) / 17 min (P95) after it was observed.
     hf_station_stale_minutes: int = 30
+
+    @field_validator("five_min_retention_days")
+    @classmethod
+    def _at_least_a_day(cls, v: int) -> int:
+        if v < 1:
+            raise ValueError("FIVE_MIN_RETENTION_DAYS must be at least 1")
+        return v
 
     @field_validator("database_url")
     @classmethod

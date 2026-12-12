@@ -40,7 +40,12 @@ log = logging.getLogger("edgefront.worker.jobs")
 
 def retention_job(factory: sessionmaker[Session]) -> None:
     try:
-        run_retention(factory, warn_bytes=get_settings().db_size_warn_bytes)
+        cfg = get_settings()
+        run_retention(
+            factory,
+            warn_bytes=cfg.db_size_warn_bytes,
+            hf_keep_days=cfg.five_min_retention_days,
+        )
     except Exception:  # logged + recorded in source_health by run_retention
         log.warning("retention job ended with an error", extra={"source": "retention"})
 
