@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageShell } from "@/components/Chrome";
 import { Skeleton } from "@/components/states";
 import { StationHeadline } from "@/components/station/StationHeadline";
+import { SunLine } from "@/components/station/SunLine";
 import { StationTabsNav } from "@/components/station/StationTabsNav";
 import { WatchStar } from "@/components/station/WatchStar";
 import registry from "@/generated/stations.json";
@@ -78,6 +79,7 @@ async function StationHead({ sid }: { sid: string }) {
         ) : null}
       </div>
       {st && cur.ok ? <StationHeadline initial={cur.data} tz={st.tz} /> : null}
+      {st ? <div className="basis-full"><SunLine stationId={sid} tz={st.tz} lat={st.lat} lon={st.lon} stdOffsetMin={st.std_utc_offset_minutes} /></div> : null}
     </div>
   ); // prettier-ignore
 }

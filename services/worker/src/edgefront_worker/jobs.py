@@ -29,6 +29,7 @@ from edgefront_core.nws_products import NwsProductLister
 from edgefront_core.retention import run_retention
 from edgefront_core.settings import get_settings
 from edgefront_core.timeutil import utcnow
+from edgefront_core.usual_high import run_usual_high
 from edgefront_core.venue_check import run_venue_check
 from edgefront_worker.grib.hrrr import HrrrIngest
 from edgefront_worker.grib.ingest import GribModelIngest
@@ -164,6 +165,17 @@ def climate_job(factory: sessionmaker[Session]) -> None:
             run_climate_ingest(factory, client, utcnow())
     except Exception:
         log.exception("climate job failed", extra={"source": "climate"})
+
+
+def usual_high_job(factory: sessionmaker[Session]) -> None:
+    """v4 Part B, daily: each station's usual time of the daily high for this month, from 10 years
+    of IEM ASOS reports. Computed once a month per station (a station IEM couldn't serve is
+    tried again the next day)."""
+    try:
+        with make_client(timeout=60) as client:
+            run_usual_high(factory, client, utcnow())
+    except Exception:
+        log.exception("usual high job failed", extra={"source": "usual_high"})
 
 
 def venue_check_job(factory: sessionmaker[Session]) -> None:

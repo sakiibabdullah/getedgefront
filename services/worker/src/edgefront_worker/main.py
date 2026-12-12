@@ -28,6 +28,7 @@ from edgefront_worker.jobs import (
     nbp_job,
     nearby_check_job,
     retention_job,
+    usual_high_job,
     venue_check_job,
 )
 from edgefront_worker.lock import hold_worker_lock
@@ -139,6 +140,16 @@ def build_scheduler() -> BlockingScheduler:
         minute=0,
         args=[factory],
         id="climate",
+        misfire_grace_time=6 * 3600,
+    )
+    scheduler.add_job(
+        usual_high_job,  # IEM ASOS archive; each station computed once a month
+        "cron",
+        hour=6,
+        minute=40,
+        args=[factory],
+        id="usual_high",
+        next_run_time=utcnow() + timedelta(minutes=10),  # right after a deploy, then daily
         misfire_grace_time=6 * 3600,
     )
     scheduler.add_job(

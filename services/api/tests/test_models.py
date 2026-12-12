@@ -229,3 +229,100 @@ def test_observed_overlay(engine: Engine, session_factory: sessionmaker[Session]
     cloud = get(engine, "/api/v1/stations/KDFW/models?var=cloud", obs_now)["observed"]["points"]
     assert {p["category"] for p in cloud} <= {"CLR", "FEW", "SCT", "BKN", "OVC", "VV"}
     assert all(m["reason_code"] == "no_run" for m in body["models"] if m["id"] != "pfm")
+
+
+# ---------------------------------------------------------------- v4 Part B: Sun & sky
+
+SKY_TOKEN = "sky-token"  # noqa: S105 - test value
+
+
+def _metar(sid: str, at: datetime, sky: list[dict[str, Any]], c: int, kind: str = "METAR") -> Any:
+    from decimal import Decimal
+
+    from edgefront_core.models import MetarReport
+
+    raw = f"{sid} {at:%d%H%M}Z test"
+    return MetarReport(
+        station_id=sid, report_type=kind, observed_at=at, raw_text=raw, raw_hash=raw.ljust(64, "0"),
+        temp_c=Decimal(c), temp_precision="whole", sky=sky, source="test", fetched_at=at,
+    )  # fmt: skip
+
+
+def _sky(engine: Engine, now: datetime = NOW) -> dict[str, Any]:
+    cfg = Settings(_env_file=None, app_env="test", internal_api_token=SKY_TOKEN)
+    c = TestClient(create_app(engine, now=lambda: now, settings=cfg))
+    assert c.get("/api/v1/internal/stations/KDFW/sky").status_code == 403
+    r = c.get("/api/v1/internal/stations/KDFW/sky", headers={"X-Internal-Token": SKY_TOKEN})
+    assert r.status_code == 200, r.text
+    body: dict[str, Any] = r.json()
+    return body
+
+
+def test_sky_hours_metar_past_nbm_future(
+    loaded: Engine, session_factory: sessionmaker[Session]
+) -> None:
+    from edgefront_core.models import UsualHighTime
+
+    def d(h: int, m: int) -> datetime:
+        return datetime(2026, 11, 25, h, m, tzinfo=UTC)
+
+    with session_scope(session_factory) as s:
+        s.add_all([
+            _metar("KDFW", d(7, 53), [{"cover": "FEW", "base_ft": 2500, "type": None},
+                                      {"cover": "SCT", "base_ft": 25000, "type": None}], 8),
+            _metar("KDFW", d(9, 53), [], 9),  # no sky groups: the hour stays empty
+            _metar("KDFW", d(13, 53), [{"cover": "BKN", "base_ft": 4000, "type": "CB"},
+                                       {"cover": "OVC", "base_ft": 10000, "type": None}], 12),
+            _metar("KDFW", d(14, 20), [{"cover": "VV", "base_ft": 200, "type": None}], 13, "SPECI"),
+            _metar("KDFW", d(15, 53), [{"cover": "CLR", "base_ft": None, "type": None}], 14),
+        ])  # fmt: skip
+        s.add(UsualHighTime(
+            station_id="KDFW", month=11, start_minute=780, end_minute=960, p25_minute=800,
+            p75_minute=930, days=290, first_year=2016, last_year=2025, computed_at=NOW,
+        ))  # fmt: skip
+    b = _sky(loaded)
+    assert (b["climate_day_start"], b["climate_day_end"]) == (z(25, 6), z(26, 6))
+    assert b["sky_now"]["cover"] == "VV"
+    assert b["sky_now"]["group"] == "VV002"
+    assert b["sky_now"]["report_type"] == "SPECI"
+    hours = b["hours"]
+    assert len(hours) == 24
+    assert hours[0]["start"] == z(25, 6)
+    assert hours[0]["observed"] is None  # 06Z: no report
+    assert hours[1]["observed"]["group"] == "SCT250"  # most coverage wins, as reported
+    assert hours[3]["observed"] is None  # 09Z: a report without sky groups is not a guess
+    assert hours[7]["observed"]["group"] == "OVC100"
+    assert hours[8]["observed"]["group"] == "VV002"  # 14Z: the last report in the hour
+    past, future = hours[:9], hours[9:]
+    assert all(h["nbm_sky_pct"] is None and h["nbm_temp_f"] is None for h in past)
+    assert all(h["observed"] is None for h in future)  # the 15:53Z report is after now
+    assert all(h["nbm_sky_pct"] is not None and h["nbm_temp_f"] is not None for h in future)
+    rest = b["nbm_rest_of_day"]
+    pcts = [h["nbm_sky_pct"] for h in future]
+    assert (rest["min_pct"], rest["max_pct"]) == (min(pcts), max(pcts))
+    assert rest["peak_at"] == next(h["start"] for h in future if h["nbm_sky_pct"] == max(pcts))
+    assert b["nbm_cycle"] == z(25, 13)
+    assert [t["temp"]["c"] for t in b["observed_temps"]] == [8, 9, 12, 13]
+    assert b["usual_high"]["start_minute"] == 780
+    assert b["usual_high"]["days"] == 290
+
+
+def test_sky_empty_station(engine: Engine, session_factory: sessionmaker[Session]) -> None:
+    with session_scope(session_factory) as s:
+        seed(s, load_registry(REPO / "data" / "stations.yaml"))
+    b = _sky(engine)
+    assert b["sky_now"] is None
+    assert b["nbm_rest_of_day"] is None
+    assert b["usual_high"] is None
+    assert len(b["hours"]) == 24
+    assert all(h["observed"] is None and h["nbm_sky_pct"] is None for h in b["hours"])
+
+
+def test_highest_cover_groups() -> None:
+    from edgefront_api.sky_api import highest_cover
+
+    assert highest_cover([{"cover": "SKC"}]) == ("CLR", "SKC")
+    two = [{"cover": "BKN", "base_ft": 1200}, {"cover": "BKN", "base_ft": 3000}]
+    assert highest_cover(two) == ("BKN", "BKN012")
+    assert highest_cover([]) is None
+    assert highest_cover(None) is None

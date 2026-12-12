@@ -1,0 +1,237 @@
+{
+  "generated": "2026-12-12",
+  "sources": {
+    "noaa": "gml.noaa.gov/grad/solcalc/main.js (NOAA's calculator functions, run unchanged, UTC)",
+    "usno": "aa.usno.navy.mil/api/rstt/oneday (civil twilight; minutes, station standard time converted to UTC)"
+  },
+  "cases": [
+    {
+      "station": "KMIA",
+      "lat": 25.7906,
+      "lon": -80.3164,
+      "date": "2026-12-21",
+      "noaa": {
+        "sunrise": "2026-12-21T12:03:35Z",
+        "sunset": "2026-12-21T22:35:19Z",
+        "solar_noon": "2026-12-21T17:19:12Z",
+        "peak_elevation": 40.79,
+        "elevation_at_1800z": 39.823
+      },
+      "usno": {
+        "civil_dawn": "2026-12-21T11:38Z",
+        "civil_dusk": "2026-12-21T23:01Z",
+        "sunrise": "2026-12-21T12:04Z",
+        "sunset": "2026-12-21T22:35Z"
+      }
+    },
+    {
+      "station": "KMIA",
+      "lat": 25.7906,
+      "lon": -80.3164,
+      "date": "2027-03-20",
+      "noaa": {
+        "sunrise": "2027-03-20T11:25:22Z",
+        "sunset": "2027-03-20T23:32:26Z",
+        "solar_noon": "2027-03-20T17:28:51Z",
+        "peak_elevation": 64.169,
+        "elevation_at_1800z": 63.096
+      },
+      "usno": {
+        "civil_dawn": "2027-03-20T11:02Z",
+        "civil_dusk": "2027-03-20T23:55Z",
+        "sunrise": "2027-03-20T11:25Z",
+        "sunset": "2027-03-20T23:32Z"
+      }
+    },
+    {
+      "station": "KMIA",
+      "lat": 25.7906,
+      "lon": -80.3164,
+      "date": "2027-03-14",
+      "noaa": {
+        "sunrise": "2027-03-14T11:31:40Z",
+        "sunset": "2027-03-14T23:29:34Z",
+        "solar_noon": "2027-03-14T17:30:34Z",
+        "peak_elevation": 61.798,
+        "elevation_at_1800z": 60.913
+      },
+      "usno": {
+        "civil_dawn": "2027-03-14T11:09Z",
+        "civil_dusk": "2027-03-14T23:53Z",
+        "sunrise": "2027-03-14T11:32Z",
+        "sunset": "2027-03-14T23:30Z"
+      }
+    },
+    {
+      "station": "KSEA",
+      "lat": 47.4447,
+      "lon": -122.3144,
+      "date": "2026-12-21",
+      "noaa": {
+        "sunrise": "2026-12-21T15:54:04Z",
+        "sunset": "2026-12-22T00:20:56Z",
+        "solar_noon": "2026-12-21T20:07:15Z",
+        "peak_elevation": 19.164,
+        "elevation_at_1800z": 13.598
+      },
+      "usno": {
+        "civil_dawn": "2026-12-21T15:18Z",
+        "civil_dusk": "2026-12-22T00:57Z",
+        "sunrise": "2026-12-21T15:54Z",
+        "sunset": "2026-12-22T00:21Z"
+      }
+    },
+    {
+      "station": "KSEA",
+      "lat": 47.4447,
+      "lon": -122.3144,
+      "date": "2027-03-20",
+      "noaa": {
+        "sunrise": "2027-03-20T14:12:15Z",
+        "sunset": "2027-03-21T02:21:56Z",
+        "solar_noon": "2027-03-20T20:16:49Z",
+        "peak_elevation": 42.571,
+        "elevation_at_1800z": 34.013
+      },
+      "usno": {
+        "civil_dawn": "2027-03-20T13:42Z",
+        "civil_dusk": "2027-03-21T02:53Z",
+        "sunrise": "2027-03-20T14:12Z",
+        "sunset": "2027-03-21T02:22Z"
+      }
+    },
+    {
+      "station": "KSEA",
+      "lat": 47.4447,
+      "lon": -122.3144,
+      "date": "2027-03-14",
+      "noaa": {
+        "sunrise": "2027-03-14T14:24:18Z",
+        "sunset": "2027-03-15T02:13:20Z",
+        "solar_noon": "2027-03-14T20:18:32Z",
+        "peak_elevation": 40.201,
+        "elevation_at_1800z": 31.706
+      },
+      "usno": {
+        "civil_dawn": "2027-03-14T13:54Z",
+        "civil_dusk": "2027-03-15T02:44Z",
+        "sunrise": "2027-03-14T14:24Z",
+        "sunset": "2027-03-15T02:13Z"
+      }
+    },
+    {
+      "station": "KDFW",
+      "lat": 32.8978,
+      "lon": -97.0189,
+      "date": "2026-12-21",
+      "noaa": {
+        "sunrise": "2026-12-21T13:26:50Z",
+        "sunset": "2026-12-21T23:25:44Z",
+        "solar_noon": "2026-12-21T18:26:02Z",
+        "peak_elevation": 33.689,
+        "elevation_at_1800z": 33.341
+      },
+      "usno": {
+        "civil_dawn": "2026-12-21T12:59Z",
+        "civil_dusk": "2026-12-21T23:53Z",
+        "sunrise": "2026-12-21T13:27Z",
+        "sunset": "2026-12-21T23:26Z"
+      }
+    },
+    {
+      "station": "KDFW",
+      "lat": 32.8978,
+      "lon": -97.0189,
+      "date": "2027-03-20",
+      "noaa": {
+        "sunrise": "2027-03-20T12:31:56Z",
+        "sunset": "2027-03-21T00:39:34Z",
+        "solar_noon": "2027-03-20T18:35:39Z",
+        "peak_elevation": 57.083,
+        "elevation_at_1800z": 56.028
+      },
+      "usno": {
+        "civil_dawn": "2027-03-20T12:07Z",
+        "civil_dusk": "2027-03-21T01:04Z",
+        "sunrise": "2027-03-20T12:32Z",
+        "sunset": "2027-03-21T00:40Z"
+      }
+    },
+    {
+      "station": "KDFW",
+      "lat": 32.8978,
+      "lon": -97.0189,
+      "date": "2027-03-14",
+      "noaa": {
+        "sunrise": "2027-03-14T12:39:47Z",
+        "sunset": "2027-03-15T00:35:10Z",
+        "solar_noon": "2027-03-14T18:37:22Z",
+        "peak_elevation": 54.712,
+        "elevation_at_1800z": 53.622
+      },
+      "usno": {
+        "civil_dawn": "2027-03-14T12:15Z",
+        "civil_dusk": "2027-03-15T01:00Z",
+        "sunrise": "2027-03-14T12:40Z",
+        "sunset": "2027-03-15T00:35Z"
+      }
+    },
+    {
+      "station": "KBOS",
+      "lat": 42.3606,
+      "lon": -71.0106,
+      "date": "2026-12-21",
+      "noaa": {
+        "sunrise": "2026-12-21T12:09:56Z",
+        "sunset": "2026-12-21T21:14:29Z",
+        "solar_noon": "2026-12-21T16:41:58Z",
+        "peak_elevation": 24.237,
+        "elevation_at_1800z": 21.836
+      },
+      "usno": {
+        "civil_dawn": "2026-12-21T11:38Z",
+        "civil_dusk": "2026-12-21T21:46Z",
+        "sunrise": "2026-12-21T12:10Z",
+        "sunset": "2026-12-21T21:14Z"
+      }
+    },
+    {
+      "station": "KBOS",
+      "lat": 42.3606,
+      "lon": -71.0106,
+      "date": "2027-03-20",
+      "noaa": {
+        "sunrise": "2027-03-20T10:47:38Z",
+        "sunset": "2027-03-20T22:56:04Z",
+        "solar_noon": "2027-03-20T16:51:38Z",
+        "peak_elevation": 47.596,
+        "elevation_at_1800z": 44.899
+      },
+      "usno": {
+        "civil_dawn": "2027-03-20T10:20Z",
+        "civil_dusk": "2027-03-20T23:24Z",
+        "sunrise": "2027-03-20T10:48Z",
+        "sunset": "2027-03-20T22:56Z"
+      }
+    },
+    {
+      "station": "KBOS",
+      "lat": 42.3606,
+      "lon": -71.0106,
+      "date": "2027-03-14",
+      "noaa": {
+        "sunrise": "2027-03-14T10:57:59Z",
+        "sunset": "2027-03-14T22:49:09Z",
+        "solar_noon": "2027-03-14T16:53:21Z",
+        "peak_elevation": 45.226,
+        "elevation_at_1800z": 42.766
+      },
+      "usno": {
+        "civil_dawn": "2027-03-14T10:30Z",
+        "civil_dusk": "2027-03-14T23:17Z",
+        "sunrise": "2027-03-14T10:58Z",
+        "sunset": "2027-03-14T22:49Z"
+      }
+    }
+  ]
+}

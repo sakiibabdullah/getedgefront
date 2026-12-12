@@ -50,6 +50,7 @@ def test_scheduler_has_all_jobs(monkeypatch: pytest.MonkeyPatch) -> None:
             "nearby_check",
             "venue_check",
             "climate",
+            "usual_high",
             "forecast_archive",
             "nbm_nbp",
             "hrrr",

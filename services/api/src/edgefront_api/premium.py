@@ -28,6 +28,7 @@ from edgefront_api import (
     nearby_api,
     precip_api,
     services,
+    sky_api,
     watchlist_api,
 )
 from edgefront_api import schemas as s
@@ -424,3 +425,12 @@ def watchlist(
     if not WATCH_IDS.match(ids):
         raise HTTPException(422, "ids: 1 to 12 station ids, comma separated")
     return watchlist_api.watch_cards(session, ids.split(","), now)
+
+
+# ---------------------------------------------------------------- v4 Part B: Sun & sky
+
+
+@premium_router.get("/stations/{station_id}/sky", response_model=s.SkyResponse)
+def station_sky(session: SessionDep, st: StationDep, now: NowDep) -> s.SkyResponse:
+    """Sky now, the climate day hour by hour (METAR past, NBM future), the usual high band."""
+    return sky_api.sky(session, st, now)

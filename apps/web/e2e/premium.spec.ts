@@ -45,6 +45,8 @@ const PREMIUM_ROUTES = [
   // v4 Part A: the watchlist (the list, and the station page star's ids)
   "/api/premium/watchlist",
   "/api/premium/watchlist?only=ids",
+  // v4 Part B: sun & sky (METAR cover, NBM hourly sky and temperature, usual-high band)
+  "/api/premium/stations/KDFW/sky",
   // station tabs: the Overview's "At a glance" tiles (one call)
   "/api/premium/stations/KDFW/glance",
   "/api/premium/stations/KLAX/glance",
@@ -1576,5 +1578,82 @@ test.describe("watchlist (v4 Part A)", () => {
     const hidden = hits;
     await page.waitForTimeout(4_500);
     expect(hits).toBe(hidden);
+  }); // prettier-ignore
+});
+
+// ---------------------------------------------------------------- v4 Part B: sun & sky
+
+/** Only in the Premium sky response or its rendering (the free card has sun times only). */
+const SKY_MARKERS = ["sky_now", "nbm_sky_pct", "usual_high", "usual time of high", "sky-row", "temp-lines", "NBM shows", "Highest METAR so far", "sun-line-sky"]; // prettier-ignore
+
+test.describe("sun & sky (v4 Part B)", () => {
+  for (const state of ["signed-out", "free"] as const) {
+    test(`${state}: sun times and the lock, no sky data anywhere, 403`, async ({ page, request }, info) => {
+      if (state === "free") await userIn(page, info, "free");
+      const api = state === "free" ? page.request : request;
+      const urls = recordRequests(page);
+      await page.goto("/station/KDFW");
+      const card = page.getByTestId("sun-sky");
+      await expect(card.getByRole("heading", { name: "Sun & sky today · KDFW" })).toBeVisible();
+      await expect(card.getByTestId("daylight-left")).toContainText(/Daylight (left|today)/);
+      await expect(card.getByTestId("sun-height")).toContainText(/peak today \d+° at \d{1,2}:\d{2} [AP]M/);
+      await expect(card.getByTestId("sky-now")).toContainText("Locked");
+      await expect(card.getByTestId("clouds-rest")).toContainText("Locked");
+      await expect(card.getByTestId("sun-lock")).toContainText("Hour-by-hour sky and temperature are Premium");
+      await expect(card.getByTestId("sun-summary")).toHaveText(/^Summary: .* Sun times: NOAA solar calculation\.$/);
+      await expect(card.getByTestId("sky-row")).toHaveCount(0);
+      await expect(page.getByTestId("sun-line")).toHaveText(/^☀ \d{1,2}:\d{2} [AP]M – \d{1,2}:\d{2} [AP]M · /);
+      await expect(page.getByTestId("sun-line-sky")).toHaveCount(0);
+      const chart = card.getByTestId("sun-chart");
+      await expect(chart).toHaveAttribute("role", "img");
+      await expect(chart).toHaveAttribute("aria-labelledby", "sun-sum-KDFW");
+      await page.goto("/station/KDFW/rain"); // the header line on another tab
+      await expect(page.getByTestId("sun-line")).toBeVisible();
+      expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+      const r = await api.get("/api/premium/stations/KDFW/sky");
+      expect(r.status()).toBe(403);
+      expect(r.headers()["cache-control"]).toBe("private, no-store");
+      for (const path of ["/station/KDFW", "/station/KDFW/rain"]) {
+        for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
+          const html = await (await api.get(path, { headers })).text();
+          for (const m of SKY_MARKERS) expect(html, `${path} ${m}`).not.toContain(m);
+        }
+      }
+      await page.goto("/station/KDFW");
+      await expect(page.getByTestId("sun-lock")).toBeVisible();
+      await axe(page, `sun & sky ${state}`);
+    }); // prettier-ignore
+  }
+
+  test("Premium: tiles, 24-hour sky row (METAR past, NBM future), temperatures, usual high, header sky", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await page.goto("/station/KDFW");
+    const card = page.getByTestId("sun-sky");
+    await expect(card.getByTestId("sky-now")).toContainText(/(Clear|Few clouds|Scattered clouds|Broken clouds|Overcast)/);
+    await expect(card.getByTestId("sky-now")).toContainText(/METAR \d{1,2}:53 [AP]M · (CLR|FEW\d{3}|SCT\d{3}|BKN\d{3}|OVC\d{3})/);
+    await expect(card.getByTestId("clouds-rest")).toContainText(/\d+–\d+%|\d+%/);
+    await expect(card.getByTestId("clouds-rest")).toContainText(/NBM \d{2}:00Z forecast, peak \d{1,2}:00 [AP]M/);
+    await expect(card.getByTestId("sun-lock")).toHaveCount(0);
+    const cells = card.getByTestId("sky-cell");
+    await expect(cells).toHaveCount(24);
+    const kinds = await cells.evaluateAll((els) => els.map((e) => e.getAttribute("data-kind")));
+    const firstNbm = kinds.indexOf("nbm");
+    expect(kinds.slice(0, firstNbm === -1 ? 24 : firstNbm).every((k) => k === "metar")).toBe(true);
+    if (firstNbm !== -1) expect(kinds.slice(firstNbm).every((k) => k === "nbm")).toBe(true);
+    // past hours: a METAR cover or "—" (no report), never a percentage
+    const pastText = await cells.evaluateAll((els) => els.filter((e) => e.getAttribute("data-kind") === "metar").map((e) => e.querySelector("text")!.textContent));
+    for (const x of pastText) expect(x).toMatch(/^(CLR|FEW|SCT|BKN|OVC|VV|—)$/);
+    await expect(card.getByTestId("temp-observed").first()).toBeAttached();
+    await expect(card.getByTestId("usual-high")).toContainText("usual time of high");
+    const summary = card.getByTestId("sun-summary");
+    await expect(summary).toContainText(/Sky (clear|few clouds|scattered clouds|broken clouds|overcast) at the \d{1,2}:53 [AP]M METAR/);
+    await expect(summary).toContainText("KDFW usually reaches its high 1–4 PM in");
+    await expect(summary).toContainText("Sun times: NOAA solar calculation; sky: METAR and NBM.");
+    await expect(page.getByTestId("sun-line")).toHaveText(/^☀ .* · (CLR|FEW|SCT|BKN|OVC|VV)$/);
+    const r = await page.request.get("/api/premium/stations/KDFW/sky");
+    expect(r.status()).toBe(200);
+    expect(r.headers()["cache-control"]).toBe("private, no-store");
+    expect((await page.request.get("/api/premium/stations/KZZZ/sky")).status()).toBe(400);
+    await axe(page, "sun & sky premium");
   }); // prettier-ignore
 });

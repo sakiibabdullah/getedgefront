@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ClimateToday } from "@/components/station/ClimateToday";
 import { DailySummaries } from "@/components/station/DailySummaries";
 import { ForecastCard } from "@/components/station/ForecastCard";
+import { SunSky } from "@/components/station/SunSky";
 import { StationNow } from "@/components/station/StationNow";
 import { VenueView } from "@/components/station/VenueView";
 import { StationSearch } from "@/components/StationSearch";
@@ -175,6 +176,13 @@ async function StationContent({ params }: { params: PageProps<"/station/[id]">["
           high={cur.ok ? cur.data.high_so_far : null}
         />
       </Suspense>
+      <SunSky
+        stationId={sid}
+        tz={st.tz}
+        lat={st.lat}
+        lon={st.lon}
+        stdOffsetMin={st.std_utc_offset_minutes}
+      />
       <AtAGlance stationId={sid} tz={st.tz} />
       <Suspense fallback={<Skeleton className="h-[260px]" label="Loading daily summaries" />}>
         <DailySection sid={sid} />

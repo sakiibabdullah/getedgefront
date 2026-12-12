@@ -19,6 +19,9 @@ of the reading. Cases the UI tests need:
   (14 kt), KDTO is 9 °F lower than 30 min earlier with the wind turned north (the upwind
   notice), the other KDFW neighbours report steadily, KADS reports nothing ("no recent reading").
   Other settlement stations' neighbours have no readings.
+- v4 Part B sun & sky: the METAR sky group changes with the UTC hour (CLR, FEW, SCT, BKN, OVC);
+  KDFW has an NBM hourly run (sky and temperature, every hour from 2 h ago to 30 h ahead, cycle
+  the hour before now) and a usual-high band (1-4 PM LST) for the current month.
 - v3 Phase 13 climate: KDFW has 30 years of history for today's calendar date (record high 84 °F
   tied in 1998 and 2017, record low 22 °F in 2006), normals 60/41, and a CLI intraday issued at
   about 4:30 PM CST on each of the last 10 days (the release schedule). Other stations have none.
@@ -50,7 +53,11 @@ from edgefront_core.models import (
     HfFile,
     HfObservation,
     MetarReport,
+    ModelRun,
+    ModelRunStation,
+    ModelValue,
     Station,
+    UsualHighTime,
 )
 from edgefront_core.settings import get_settings
 from edgefront_core.source_health import record_success
@@ -119,12 +126,16 @@ def _body(c10: int) -> str:
     return f"M{abs(whole):02d}" if whole < 0 else f"{whole:02d}"
 
 
+SKY_BY_HOUR = ("CLR", "FEW025", "SCT045", "BKN060", "FEW030 OVC080", "SCT250")
+
+
 def metar_item(st: Station, at: datetime) -> dict[str, object]:
     f = reading_f(st.id, st.tz, at)
     c10 = f_to_c10(f)
     d10 = f_to_c10(f - 14)
     raw = (
-        f"METAR {st.id} {at:%d%H%M}Z AUTO 18008KT 10SM CLR {_body(c10)}/{_body(d10)} A3007 "
+        f"METAR {st.id} {at:%d%H%M}Z AUTO 18008KT 10SM {SKY_BY_HOUR[at.hour % 6]} "
+        f"{_body(c10)}/{_body(d10)} A3007 "
         f"RMK AO2 T{_tgroup(c10)}{_tgroup(d10)}"
     )
     return {
@@ -238,7 +249,56 @@ def seed_e2e(now: datetime) -> dict[str, int]:
         record_success(s, HF_SOURCE, now, last_item_time=end)
     out["nearby"] = seed_nearby_e2e(factory, end, now)
     out["climate"] = seed_climate_e2e(factory, now)
+    out["sky"] = seed_sky_e2e(factory, now)
     return out
+
+
+SKY_STATION = "KDFW"
+
+
+def seed_sky_e2e(factory: sessionmaker[Session], now: datetime) -> int:
+    """KDFW: an NBM hourly run (sky %, temperature) and the usual-high band for this month."""
+    cycle = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)
+    with session_scope(factory) as s:
+        for run in s.scalars(select(ModelRun).where(ModelRun.source_url == MARK)):
+            s.execute(delete(ModelValue).where(ModelValue.run_id == run.id))
+            s.execute(delete(ModelRunStation).where(ModelRunStation.run_id == run.id))
+            s.delete(run)
+        s.flush()
+        run = ModelRun(
+            model="nbm", cycle_time=cycle, issuer="", available_at=cycle + timedelta(minutes=50),
+            fetched_at=cycle + timedelta(minutes=50), updated_at=cycle + timedelta(minutes=50),
+            status="complete", source_url=MARK,
+        )  # fmt: skip
+        s.add(run)
+        s.flush()
+        s.add(ModelRunStation(run_id=run.id, station_id=SKY_STATION, status="ok", reason=None))
+        rows = 0
+        st = s.get(Station, SKY_STATION)
+        if st is None:
+            return 0
+        for h in range(-2, 31):
+            at = cycle + timedelta(hours=h)
+            f = reading_f(SKY_STATION, st.tz, at)
+            pct = 15 + (h * 7) % 60  # 15-70 %
+            s.add_all([
+                ModelValue(run_id=run.id, station_id=SKY_STATION, valid_time=at, variable="temp",
+                           value=(f - 32) * 5 / 9, unit="degC", native_value=float(f),
+                           native_unit="degF", category=None, is_computed=False),
+                ModelValue(run_id=run.id, station_id=SKY_STATION, valid_time=at, variable="cloud",
+                           value=float(pct), unit="pct", native_value=float(pct),
+                           native_unit="pct", category=None, is_computed=False),
+            ])  # fmt: skip
+            rows += 2
+        month = climate_date(now, st.tz, "LST").month
+        s.merge(
+            UsualHighTime(
+                station_id=SKY_STATION, month=month, start_minute=13 * 60, end_minute=16 * 60,
+                p25_minute=800, p75_minute=940, days=280, first_year=now.year - 10,
+                last_year=now.year - 1, computed_at=now,
+            )
+        )  # fmt: skip
+    return rows
 
 
 CLIMATE_STATION = "KDFW"
