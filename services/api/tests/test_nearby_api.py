@@ -125,3 +125,50 @@ def test_status_counts_neighbours_reporting(
 ) -> None:
     body = client(loaded).get("/api/v1/status").json()
     assert body["nearby"] == {"reporting_75m": 1, "total": 158}  # KDTO; KDAL is a settlement stn
+
+
+# ---------------------------------------------------------------- v4 Part A: watchlist cards
+
+WATCH_URL = "/api/v1/internal/watchlist"
+
+
+def test_watchlist_needs_the_internal_token_and_valid_ids(loaded: Engine) -> None:
+    c = client(loaded)
+    assert c.get(f"{WATCH_URL}?ids=KDFW").status_code == 403
+    ok = c.get(f"{WATCH_URL}?ids=KDFW", headers=H)
+    assert ok.status_code == 200
+    assert ok.headers["Cache-Control"] == "private, no-store"
+    for bad in ("", "kdfw", "KDFW,", "KDFW;KDAL", ",".join(["KDFW"] * 13)):
+        assert c.get(f"{WATCH_URL}?ids={bad}", headers=H).status_code == 422, bad
+
+
+def test_watchlist_cards_in_order_from_the_station_services(loaded: Engine) -> None:
+    body = client(loaded).get(f"{WATCH_URL}?ids=KDTO,KDFW,KZZZ,KDAL", headers=H).json()
+    cards = body["cards"]
+    assert [c["station_id"] for c in cards] == ["KDTO", "KDFW", "KDAL"]  # order kept, unknown out
+    dto, dfw, dal = cards
+    # a nearby station: readings, change, no NBM / rain / venues / upwind badge
+    assert dto["role"] == "nearby"
+    assert dto["latest"]["temp"]["f_rounded"] == 61
+    assert dto["change_30"]["f_rounded"] == -9
+    assert dto["nbm"] is None
+    assert dto["rain_today"] is None
+    assert dto["venues"] == []
+    assert dto["upwind"] is None
+    # the settlement station: KDTO is upwind and dropped 9 °F -> the Phase 12 notice, kind drop
+    assert dfw["role"] == "settlement"
+    assert dfw["venues"][0] == "kalshi"
+    assert dfw["upwind"]["kind"] == "drop"
+    assert dfw["upwind"]["station_id"] == "KDTO"
+    assert dfw["upwind"]["text"].startswith("KDTO dropped 9° in 30 min")
+    assert dfw["latest"]["source"] == "hfmetar"
+    assert dfw["high_so_far"]["temp"]["f_rounded"] == 59
+    assert dfw["stale"] is False
+    assert len(dfw["series"]) == 13
+    assert dfw["series"] == sorted(dfw["series"], key=lambda p: p["observed_at"])
+    assert dfw["rain_today"] is not None  # the Rain tab's value (no groups yet: 0, trace False)
+    # KDAL: one METAR 9 min old
+    assert dal["latest"]["source"] == "metar"
+    assert dal["updated_at"].startswith("2026-12-04T19:53")
+    assert dal["change_30"] is None
+    assert NOW.isoformat()[:13] in body["generated_at"]

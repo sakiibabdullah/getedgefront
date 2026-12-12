@@ -11,16 +11,22 @@ import { LockIcon } from "../LockIcon";
  * - Free and signed out: the locked pill (/map shows them the teaser).
  * - While the session loads: the same box, invisible. Both states have the same size, so nothing
  *   shifts and nothing flashes locked → unlocked.
+ * - `freeOnly` (v4 Watchlist link): nothing at all for Premium members.
  */
-export function ProPill() {
+export function ProPill({
+  freeOnly = false,
+  testId = "pro-pill",
+}: { freeOnly?: boolean; testId?: string } = {}) {
   const { isPending, billing } = useBilling();
   const state = isPending ? "pending" : billing.tier === "premium" ? "unlocked" : "locked";
+  // v4 Watchlist: a plain link for Premium members, the lock for everyone else
+  if (freeOnly && state === "unlocked") return null;
   const tone =
     state === "unlocked" ? "bg-brand-tint text-brand" : "bg-premium-bg text-premium-text";
   return (
     <span
       aria-hidden={state === "pending" || undefined}
-      data-testid="pro-pill"
+      data-testid={testId}
       data-state={state}
       title={state === "unlocked" ? "Included in your Premium plan" : undefined}
       className={`inline-flex items-center gap-1 rounded-full px-[7px] py-[3px] text-[10px] font-semibold tracking-[.05em] ${tone} ${state === "pending" ? "invisible" : ""}`}

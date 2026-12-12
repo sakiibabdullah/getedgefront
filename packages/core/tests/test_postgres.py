@@ -342,3 +342,44 @@ def test_hf_observations_types_cascade_and_downgrade(db_url: str, engine: Engine
     assert "stations" in left
     upgrade("head", database_url=db_url)
     assert "hf_files" in inspect(engine).get_table_names()
+
+
+def test_watchlist_items_unique_and_cascades(db_url: str, engine: Engine) -> None:
+    """v4 Part A (0021): schema `watch`; one row per (user, station); a deleted account or station
+    takes its rows; downgrading 0021 drops the schema (up → down → up)."""
+    assert set(inspect(engine).get_table_names(schema="watch")) == {"watchlist_items"}
+    with engine.begin() as c:
+        c.execute(text(
+            'INSERT INTO auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt") '
+            "VALUES ('wu1', 'W', 'w@example.org', true, now(), now())"
+        ))  # fmt: skip
+        c.execute(text(
+            "INSERT INTO stations (id, name, city, state, tz) "
+            "VALUES ('KWA1', 'A', 'x', 'TX', 'America/Chicago'), "
+            "('KWA2', 'B', 'x', 'TX', 'America/Chicago')"
+        ))  # fmt: skip
+        c.execute(text(
+            "INSERT INTO watch.watchlist_items (id, user_id, station_id, position, created_at) "
+            "VALUES ('w1', 'wu1', 'KWA1', 0, now()), ('w2', 'wu1', 'KWA2', 1, now())"
+        ))  # fmt: skip
+    with pytest.raises(IntegrityError), engine.begin() as c:
+        c.execute(text(
+            "INSERT INTO watch.watchlist_items (id, user_id, station_id, position, created_at) "
+            "VALUES ('w3', 'wu1', 'KWA1', 2, now())"
+        ))  # fmt: skip
+    with pytest.raises(IntegrityError), engine.begin() as c:
+        c.execute(text(
+            "INSERT INTO watch.watchlist_items (id, user_id, station_id, position, created_at) "
+            "VALUES ('w4', 'wu1', 'KZZZ', 2, now())"
+        ))  # fmt: skip
+    with engine.begin() as c:
+        c.execute(text("DELETE FROM stations WHERE id = 'KWA2'"))
+        assert c.execute(text("SELECT count(*) FROM watch.watchlist_items")).scalar() == 1
+        c.execute(text("DELETE FROM auth.\"user\" WHERE id = 'wu1'"))
+        assert c.execute(text("SELECT count(*) FROM watch.watchlist_items")).scalar() == 0
+        c.execute(text("DELETE FROM stations WHERE id = 'KWA1'"))
+    downgrade("0020", database_url=db_url)
+    with engine.connect() as c:
+        q = text("SELECT schema_name FROM information_schema.schemata")
+        assert "watch" not in set(c.execute(q).scalars())
+    upgrade("head", database_url=db_url)

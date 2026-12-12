@@ -137,3 +137,27 @@ export async function blockOpenFreeMap(page: Page): Promise<void> {
 }
 
 export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 640;
+
+/** v4 Part A: the account's user id, and how many watchlist rows it has (cascade checks). */
+export async function userIdFor(email: string): Promise<string> {
+  const db = await openDb();
+  try {
+    const u = await db.one(`SELECT id FROM ${db.pg ? 'auth."user"' : '"user"'} WHERE email = ?`, [
+      email,
+    ]);
+    if (!u) throw new Error(`no user ${email}`);
+    return String(u.id);
+  } finally {
+    await db.close();
+  }
+}
+
+export async function watchlistRows(userId: string): Promise<number> {
+  const db = await openDb();
+  try {
+    const r = await db.one(`SELECT count(*) AS n FROM ${db.pg ? "watch.watchlist_items" : "watchlist_items"} WHERE user_id = ?`, [userId]);
+    return Number(r?.n ?? 0);
+  } finally {
+    await db.close();
+  }
+} // prettier-ignore

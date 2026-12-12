@@ -5,6 +5,7 @@ import { PageShell } from "@/components/Chrome";
 import { Skeleton } from "@/components/states";
 import { StationHeadline } from "@/components/station/StationHeadline";
 import { StationTabsNav } from "@/components/station/StationTabsNav";
+import { WatchStar } from "@/components/station/WatchStar";
 import registry from "@/generated/stations.json";
 import { apiInternalUrl, getCurrent, getStation } from "@/lib/api";
 import { formatLocalTime, tzAbbrev } from "@/lib/time";
@@ -69,6 +70,7 @@ async function StationHead({ sid }: { sid: string }) {
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="font-display text-[30px] font-bold tracking-[-0.03em] sm:text-[34px]">{sid}</h1>
         <span className="text-[17px] font-medium">{st ? `${st.name}${st.state ? `, ${st.state}` : ""}` : name}</span>
+        <WatchStar stationId={sid} />
         {st ? (
           <span className="font-mono text-[12px] text-muted">
             ASOS · {tzAbbrev(st.local_time, st.tz)} · {formatLocalTime(st.local_time, st.tz)}
