@@ -581,3 +581,26 @@ class NbmPercentile(Base):
     p75_f: Mapped[int | None] = mapped_column(Integer)
     p90_f: Mapped[int | None] = mapped_column(Integer)
     fetched_at: Mapped[datetime] = _ts(nullable=False)
+
+
+class UsualHighTime(Base):
+    """v4 Part B: when a station's daily high usually happens, per calendar month: the hour range
+    holding the middle 50% of daily-high times (local standard time, minutes after midnight) in
+    10 past years of IEM ASOS hourly reports, the 15th of the month ±15 days. Computed monthly by
+    the worker (usual_high.py); a month with too few days has no row (the band is hidden)."""
+
+    __tablename__ = "usual_high_times"
+    __table_args__ = (CheckConstraint("month BETWEEN 1 AND 12", name="ck_usual_high_times_month"),)
+
+    station_id: Mapped[str] = mapped_column(
+        String(8), ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
+    )
+    month: Mapped[int] = mapped_column(Integer, primary_key=True)
+    start_minute: Mapped[int] = mapped_column(Integer)  # band start, whole hour, LST
+    end_minute: Mapped[int] = mapped_column(Integer)  # band end, whole hour, LST
+    p25_minute: Mapped[int] = mapped_column(Integer)  # the unrounded quartiles
+    p75_minute: Mapped[int] = mapped_column(Integer)
+    days: Mapped[int] = mapped_column(Integer)  # daily highs used
+    first_year: Mapped[int] = mapped_column(Integer)
+    last_year: Mapped[int] = mapped_column(Integer)
+    computed_at: Mapped[datetime] = _ts(nullable=False)

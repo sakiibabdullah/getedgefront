@@ -367,3 +367,39 @@ export interface CloudLoopResponse {
   km_per_px: number;
   source: { ir: string; vis: string };
 }
+
+/** v4 Part B: GET /api/premium/stations/{id}/sky (services/api sky_api.py). */
+export type SkyCover = "CLR" | "FEW" | "SCT" | "BKN" | "OVC" | "VV";
+export interface SkyCoverOut {
+  cover: SkyCover;
+  group: string;
+  observed_at: string;
+  report_type: "METAR" | "SPECI";
+}
+export interface SkyHour {
+  start: string;
+  observed: SkyCoverOut | null;
+  nbm_sky_pct: number | null;
+  nbm_temp_f: number | null;
+}
+export interface SkyResponse {
+  generated_at: string;
+  station_id: string;
+  climate_day_start: string;
+  climate_day_end: string;
+  sky_now: SkyCoverOut | null;
+  hours: SkyHour[];
+  observed_temps: { observed_at: string; temp: import("@/lib/temp").TempValue }[];
+  nbm_rest_of_day: { min_pct: number; max_pct: number; peak_at: string } | null;
+  nbm_cycle: string | null;
+  usual_high: {
+    month: number;
+    start_minute: number;
+    end_minute: number;
+    days: number;
+    first_year: number;
+    last_year: number;
+    source: string;
+  } | null;
+  source: string;
+}

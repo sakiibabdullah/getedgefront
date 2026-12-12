@@ -1140,3 +1140,59 @@ class WatchCardOut(BaseModel):
 class WatchlistResponse(BaseModel):
     generated_at: datetime
     cards: list[WatchCardOut] = Field(description="In the order asked for; unknown ids left out")
+
+
+# ---------------------------------------------------------------- v4 Part B: Sun & sky
+
+
+class SkyCoverOut(BaseModel):
+    cover: Literal["CLR", "FEW", "SCT", "BKN", "OVC", "VV"]
+    group: str = Field(description="The METAR group as reported, e.g. FEW025, BKN040CB, CLR")
+    observed_at: datetime
+    report_type: Literal["METAR", "SPECI"]
+
+
+class SkyHourOut(BaseModel):
+    start: datetime = Field(description="Hour start (UTC); 24 hours of the climate day")
+    observed: SkyCoverOut | None = Field(
+        description="Past hours: the last report in the hour; null = no report (never a guess)"
+    )
+    nbm_sky_pct: int | None = Field(description="Future hours: NBM hourly sky cover, %")
+    nbm_temp_f: int | None = Field(description="Future hours: NBM hourly temperature, whole °F")
+
+
+class SkyTempOut(BaseModel):
+    observed_at: datetime
+    temp: TempValueOut
+
+
+class UsualHighOut(BaseModel):
+    """History only: when the daily high usually happened, never when today's will."""
+
+    month: int
+    start_minute: int = Field(description="Band start, minutes after the climate day began")
+    end_minute: int
+    days: int
+    first_year: int
+    last_year: int
+    source: str
+
+
+class NbmSkyRangeOut(BaseModel):
+    min_pct: int
+    max_pct: int
+    peak_at: datetime = Field(description="The first hour with the highest cover")
+
+
+class SkyResponse(BaseModel):
+    generated_at: datetime
+    station_id: str
+    climate_day_start: datetime
+    climate_day_end: datetime
+    sky_now: SkyCoverOut | None
+    hours: list[SkyHourOut]
+    observed_temps: list[SkyTempOut] = Field(description="METARs (and SPECIs) of the day")
+    nbm_rest_of_day: NbmSkyRangeOut | None
+    nbm_cycle: datetime | None
+    usual_high: UsualHighOut | None
+    source: str

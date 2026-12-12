@@ -36,6 +36,7 @@ EXPECTED_TABLES = {
     "climate_normals",  # v3 Phase 13
     "forecast_dailies",  # v3 Phase 14
     "nbm_percentiles",  # v3 Phase 14
+    "usual_high_times",  # v4 Part B
 }
 
 
