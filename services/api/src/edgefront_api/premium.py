@@ -10,6 +10,7 @@ are `private, no-store` (main.cache_headers), never publicly cached.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Iterator
 from datetime import datetime, timedelta
@@ -20,7 +21,15 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from edgefront_api import climate_api, daily, forecast_api, nearby_api, precip_api, services
+from edgefront_api import (
+    climate_api,
+    daily,
+    forecast_api,
+    nearby_api,
+    precip_api,
+    services,
+    watchlist_api,
+)
 from edgefront_api import schemas as s
 from edgefront_core.climate import climate_date, climate_day_bounds, effective_reports
 from edgefront_core.hf_store import SOURCE as HF_SOURCE
@@ -398,3 +407,20 @@ def map_nearby(
     if not (-180 <= w < e <= 180 and -90 <= so < n <= 90) or (e - w) * (n - so) > 100:
         raise HTTPException(422, "bbox must be W,S,E,N and at most 100 square degrees")
     return nearby_api.map_nearby(session, now, (w, so, e, n))
+
+
+# ---------------------------------------------------------------- v4 Part A: watchlist
+
+WATCH_IDS = re.compile(r"^K[A-Z0-9]{3}(,K[A-Z0-9]{3}){0,11}$")
+
+
+@premium_router.get("/watchlist", response_model=s.WatchlistResponse)
+def watchlist(
+    session: SessionDep,
+    now: NowDep,
+    ids: Annotated[str, Query(description="Up to 12 station ids, comma separated, in order")],
+) -> s.WatchlistResponse:
+    """A user's watchlist cards (the web app keeps the list and checks the account)."""
+    if not WATCH_IDS.match(ids):
+        raise HTTPException(422, "ids: 1 to 12 station ids, comma separated")
+    return watchlist_api.watch_cards(session, ids.split(","), now)

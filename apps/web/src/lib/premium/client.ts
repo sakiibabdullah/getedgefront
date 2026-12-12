@@ -158,6 +158,15 @@ export function usePremiumTier(): { pending: boolean; premium: boolean; signedIn
   return { pending: isPending, premium: !isPending && billing.tier === "premium", signedIn };
 }
 
+/** Load `url` again now (after a change the page made, e.g. the watchlist); polling carries on. */
+export function refreshPremium(url: string): Promise<void> {
+  const e = entries.get(url);
+  if (!e) return Promise.resolve();
+  if (e.timer) clearTimeout(e.timer);
+  e.timer = null;
+  return load(url);
+}
+
 /** Test hook (Vitest): forget every entry. */
 export function resetPremiumStore(): void {
   for (const e of entries.values()) if (e.timer) clearTimeout(e.timer);

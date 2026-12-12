@@ -7,7 +7,7 @@ import { authClient, reloadTo } from "@/lib/auth/client";
 
 import { ProPill } from "./billing/ProPill";
 
-type Active = "stations" | "map" | "pricing" | "sources" | undefined;
+type Active = "stations" | "map" | "watchlist" | "pricing" | "sources" | undefined;
 
 const item =
   "flex min-h-12 items-center gap-2 rounded-[8px] px-3 text-base text-ink no-underline hover:bg-[#F2F4F1] hover:text-ink";
@@ -90,6 +90,15 @@ export function MobileMenu({ active }: { active: Active }) {
           <Link href="/map" className={item} aria-current={current("map")} onClick={close}>
             Map
             <ProPill />
+          </Link>
+          <Link
+            href="/watchlist"
+            className={item}
+            aria-current={current("watchlist")}
+            onClick={close}
+          >
+            Watchlist
+            <ProPill freeOnly testId="watchlist-pill" />
           </Link>
           <Link href="/sources" className={item} aria-current={current("sources")} onClick={close}>
             Sources

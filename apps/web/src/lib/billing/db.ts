@@ -7,7 +7,8 @@ import { Pool } from "pg";
 import { sharedSqlite } from "@/lib/sqlite";
 
 /**
- * The billing tables (Alembic migrations 0008, 0019 and 0020) and the Pro + API tables (0020). Postgres: schema `billing`, timestamptz, boolean.
+ * The billing tables (Alembic migrations 0008, 0019 and 0020), the Pro + API tables (0020) and
+ * the watchlist (0021). Postgres: schema `billing`, timestamptz, boolean.
  * SQLite (local only): main database, ISO text, 0/1. Writes always send ISO strings and real
  * booleans are converted here; reads go through `toDate` / `toBool`.
  */
@@ -69,9 +70,21 @@ export interface ProTables {
   csv_downloads: { user_id: string; day: string; downloads: number };
 }
 
+/** v4 Part A (migration 0021): the Premium watchlist. Postgres: schema `watch`. */
+export interface WatchTables {
+  watchlist_items: {
+    id: string;
+    user_id: string;
+    station_id: string;
+    position: number;
+    created_at: string | Date;
+  };
+}
+
 interface Handle {
   db: Kysely<BillingTables>;
   pro: Kysely<ProTables>;
+  watch: Kysely<WatchTables>;
   postgres: boolean;
 }
 
@@ -88,6 +101,7 @@ function open(): Handle {
     return {
       db: new Kysely<BillingTables>({ dialect }).withSchema("billing"),
       pro: new Kysely<ProTables>({ dialect }).withSchema("pro"),
+      watch: new Kysely<WatchTables>({ dialect }).withSchema("watch"),
       postgres: true,
     };
   }
@@ -98,6 +112,7 @@ function open(): Handle {
     return {
       db: new Kysely<BillingTables>({ dialect }),
       pro: new Kysely<ProTables>({ dialect }),
+      watch: new Kysely<WatchTables>({ dialect }),
       postgres: false,
     };
   }

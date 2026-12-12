@@ -8,7 +8,9 @@ import {
   isPhone,
   recordRequests,
   setBilling,
+  userIdFor,
   userIn,
+  watchlistRows,
   type BillingCase,
 } from "./premium-helpers";
 
@@ -40,6 +42,9 @@ const PREMIUM_ROUTES = [
   "/api/premium/stations/KDFW/forecast/evolution",
   // v3 Phase 15
   "/api/premium/stations/KDFW/precip",
+  // v4 Part A: the watchlist (the list, and the station page star's ids)
+  "/api/premium/watchlist",
+  "/api/premium/watchlist?only=ids",
   // station tabs: the Overview's "At a glance" tiles (one call)
   "/api/premium/stations/KDFW/glance",
   "/api/premium/stations/KLAX/glance",
@@ -1422,5 +1427,154 @@ test.describe("station tabs (owner 2026-12-09)", () => {
     const head = page.getByTestId("station-head");
     if (isPhone(page)) await expect(head).not.toBeInViewport();
     else await expect(head).toBeInViewport();
+  }); // prettier-ignore
+});
+
+// ---------------------------------------------------------------- v4 Part A: watchlist
+
+const ORIGIN = { Origin: "http://localhost:3000" };
+
+test.describe("watchlist (v4 Part A)", () => {
+  for (const state of ["signed-out", "free"] as const) {
+    test(`${state}: the lock, a locked star, 403 on every route, no Premium request or data`, async ({ page, request }, info) => {
+      if (state === "free") await userIn(page, info, "free");
+      const api = state === "free" ? page.request : request;
+      const urls = recordRequests(page);
+      await page.goto("/watchlist");
+      await expect(page.getByRole("heading", { level: 1, name: "My watchlist" })).toBeVisible();
+      await expect(page.getByTestId("watchlist-locked")).toContainText("Your own live board of stations");
+      await expect(page.getByTestId("watchlist-locked")).toContainText("Pick up to 12 stations and see now, high, low, 30-minute change, NBM range and rain on one screen. Saved to your account.");
+      if (!isPhone(page)) await expect(page.getByRole("navigation", { name: "Main" }).getByTestId("watchlist-pill")).toHaveAttribute("data-state", "locked");
+      await page.goto("/station/KDFW/rain");
+      await expect(page.getByTestId("watch-star")).toHaveAttribute("data-state", "locked");
+      await expect(page.getByTestId("watch-star")).toHaveAttribute("href", "/pricing");
+      expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+      for (const [method, path, data] of [
+        ["GET", "/api/premium/watchlist", undefined], ["GET", "/api/premium/watchlist?only=ids", undefined],
+        ["POST", "/api/premium/watchlist", { station_id: "KDFW" }], ["DELETE", "/api/premium/watchlist/KDFW", undefined],
+        ["PATCH", "/api/premium/watchlist/order", { ids: ["KDFW"] }],
+      ] as const) {
+        const r = await api.fetch(path, { method, headers: ORIGIN, data });
+        expect(r.status(), `${method} ${path}`).toBe(403);
+        expect(r.headers()["cache-control"]).toBe("private, no-store");
+      }
+      for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
+        const html = await (await api.get("/watchlist", { headers })).text();
+        for (const m of ["NBM most likely", "Rain today", "watch-card-", "UPWIND"]) expect(html, m).not.toContain(m);
+      }
+      await axe(page, `watchlist star ${state}`);
+    }); // prettier-ignore
+  }
+
+  test("Premium: empty board, add, cards, badge, table, reorder, remove, limit of 12, the star", async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const email = await userIn(page, info, "trialing");
+    await page.goto("/watchlist");
+    const empty = page.getByTestId("watchlist-empty");
+    await expect(empty).toContainText("Star stations to build your board");
+    await expect(empty.getByRole("button")).toHaveCount(3);
+    await expect(empty.getByRole("button").first()).toContainText("KLAX");
+    await axe(page, "watchlist empty");
+    // add: a suggestion, then by search (keyboard)
+    await empty.getByRole("button", { name: /KMIA/ }).click();
+    await expect(page.getByTestId("watch-card-KMIA")).toBeVisible();
+    const add = page.getByTestId("watchlist-add");
+    await add.fill("KDF");
+    await expect(page.getByRole("option", { name: /KDFW/ })).toContainText("Kalshi");
+    await add.press("Enter");
+    await expect(page.getByTestId("watch-card-KDFW")).toBeVisible();
+    await expect(page.getByTestId("watchlist-count")).toContainText("2 of 12 stations · live, updates every 60 s");
+    // the API: duplicate 409, unknown 400, a nearby station 201
+    const post = (sid: string) => page.request.post("/api/premium/watchlist", { headers: ORIGIN, data: { station_id: sid } });
+    expect((await post("KDFW")).status()).toBe(409);
+    expect((await post("KZZZ")).status()).toBe(400);
+    expect((await post("KDTO")).status()).toBe(201);
+    await page.reload();
+    // the KDFW card: every field, the Phase 12 upwind notice (seed: KDTO dropped with the wind turning north)
+    const dfw = page.getByTestId("watch-card-KDFW");
+    await expect(dfw.getByRole("link", { name: "KDFW" })).toHaveAttribute("href", "/station/KDFW");
+    await expect(dfw.getByTestId("upwind-badge")).toHaveText("UPWIND DROP");
+    await expect(dfw.getByTestId("upwind-badge")).toHaveAttribute("title", /^KDTO dropped \d+° in \d+ min/);
+    await expect(dfw).toContainText(/\d+°F/);
+    await expect(dfw).toContainText("High");
+    await expect(dfw).toContainText("30 min");
+    await expect(dfw).toContainText(/NBM most likely: (\d+–\d+° · \d+%|\d+° or (below|above) · \d+%|—)/);
+    await expect(dfw).toContainText(/Rain today: (\d\.\d\d in|T \(trace\)|M|—)/);
+    await expect(dfw).toContainText(/Kalshi.* · (delayed · )?updated /);
+    const dto = page.getByTestId("watch-card-KDTO");
+    await expect(dto.getByRole("link")).toHaveCount(0); // a nearby station has no station page
+    await expect(dto).toContainText("Nearby station");
+    await expect(dto).toContainText("NBM most likely: —");
+    await axe(page, "watchlist cards");
+    // table view, remembered
+    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Table" }).click();
+    await page.reload();
+    await expect(page.getByTestId("watchlist-table")).toBeVisible();
+    // phones: the table scrolls sideways inside its box; the page itself never gets wider
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    const rows = page.getByTestId("watchlist-table").locator("tbody tr");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toHaveAttribute("data-testid", "watch-row-KMIA");
+    await page.getByRole("button", { name: "Move KDFW up" }).click();
+    await expect(rows.nth(0)).toHaveAttribute("data-testid", "watch-row-KDFW");
+    await expect(page.getByRole("button", { name: "Move KDFW up" })).toBeDisabled();
+    await page.getByRole("button", { name: "Remove KDTO" }).click();
+    await expect(rows).toHaveCount(2);
+    await axe(page, "watchlist table");
+    // reorder must list exactly the stations there
+    const patch = (ids: string[]) => page.request.patch("/api/premium/watchlist/order", { headers: ORIGIN, data: { ids } });
+    expect((await patch(["KMIA"])).status()).toBe(400);
+    expect((await patch(["KMIA", "KDFW"])).status()).toBe(200);
+    expect((await page.request.delete("/api/premium/watchlist/KAUS", { headers: ORIGIN })).status()).toBe(404);
+    // a write from another site is refused
+    expect((await page.request.post("/api/premium/watchlist", { headers: { Origin: "https://evil.example" }, data: { station_id: "KAUS" } })).status()).toBe(403);
+    // limit of 12: ten more fill it, the thirteenth is refused
+    for (const sid of ["KATL", "KAUS", "KBOS", "KBNA", "KCLT", "KDAL", "KDCA", "KDEN", "KDTW", "KHOU"]) expect((await post(sid)).status(), sid).toBe(201);
+    expect((await post("KJAX")).status()).toBe(422);
+    await page.reload();
+    await expect(page.getByTestId("watchlist-count")).toContainText("12 of 12 stations");
+    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Cards" }).click();
+    await expect(page.getByTestId("watchlist-add-card")).toHaveCount(0);
+    await expect(page.getByTestId("watchlist-add")).toBeDisabled();
+    // the station page star: full on a station not listed, a toggle on one that is
+    await page.goto("/station/KJAX");
+    await expect(page.getByTestId("watch-star")).toHaveAttribute("data-state", "full");
+    await expect(page.getByTestId("watch-star")).toHaveText("Watchlist full (12)");
+    await expect(page.getByTestId("watch-star")).toHaveAttribute("href", "/watchlist");
+    await page.goto("/station/KAUS/forecasts");
+    const star = page.getByTestId("watch-star");
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await expect(star).toHaveText("On your watchlist");
+    await star.click();
+    await expect(star).toHaveAttribute("aria-pressed", "false");
+    await expect(star).toHaveText("Add to watchlist");
+    await star.click();
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    // deleting the account takes its watchlist with it
+    const uid = await userIdFor(email);
+    expect(await watchlistRows(uid)).toBe(12);
+    await page.goto("/account");
+    await page.getByRole("button", { name: "Delete account" }).click();
+    await page.getByRole("button", { name: "Delete my account permanently" }).click();
+    await expect(page).toHaveURL(/\/\?account=deleted/);
+    expect(await watchlistRows(uid)).toBe(0);
+  }); // prettier-ignore
+
+  test("polls every interval while visible, pauses when hidden", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await page.addInitScript(() => window.localStorage.setItem("ef:poll-ms", "2000"));
+    expect((await page.request.post("/api/premium/watchlist", { headers: ORIGIN, data: { station_id: "KDFW" } })).status()).toBe(201);
+    let hits = 0;
+    page.on("request", (r) => { if (/\/api\/premium\/watchlist$/.test(r.url())) hits++; });
+    await page.goto("/watchlist");
+    await expect(page.getByTestId("watch-card-KDFW")).toBeVisible();
+    await expect.poll(() => hits, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const hidden = hits;
+    await page.waitForTimeout(4_500);
+    expect(hits).toBe(hidden);
   }); // prettier-ignore
 });

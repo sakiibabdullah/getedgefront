@@ -1083,3 +1083,60 @@ class PrecipResponse(BaseModel):
     trace_rule: str
     days: list[PrecipDayOut] = []  # this month, day 1 through today
     normal: PrecipNormalOut | None = None
+
+
+# ---------------------------------------------------------------- v4 Part A: watchlist
+
+
+class WatchPointOut(BaseModel):
+    observed_at: datetime
+    f_exact: float
+    source: NearbySource
+
+
+class WatchNbmOut(BaseModel):
+    """The most likely 2 °F range of the first daytime high NBM has (today, else tomorrow)."""
+
+    date: date
+    lo: int | None
+    hi: int | None
+    percent: int
+    cycle_time: datetime
+
+
+class WatchUpwindOut(BaseModel):
+    """The Phase 12 upwind notice (core.nearby.upwind_notice) for this settlement station."""
+
+    kind: Literal["drop", "turn"] = Field(
+        description="drop: an upwind neighbour dropped 5 °F or more in 30 min; turn: its wind "
+        "turned 60° or more at 10 kt or more"
+    )
+    station_id: str
+    text: str
+
+
+class WatchCardOut(BaseModel):
+    station_id: str
+    name: str
+    city: str
+    state: str
+    tz: str
+    role: Literal["settlement", "nearby"]
+    venues: list[Literal["kalshi", "polymarket", "robinhood", "polymarket_us"]]
+    latest: NearbyReadingOut | None = Field(description="Newest METAR or 5-minute reading")
+    high_so_far: NearbyExtremeOut | None = Field(description="This climate day, METAR + 5-min")
+    low_so_far: NearbyExtremeOut | None
+    change_30: NearbyChangeOut | None
+    series: list[WatchPointOut] = Field(description="Last 6 hours, oldest first")
+    nbm: WatchNbmOut | None = Field(description="Settlement stations only")
+    rain_today: AmountOut | None = Field(description="Settlement stations: hourly METAR groups")
+    rain_last_at: datetime | None
+    upwind: WatchUpwindOut | None
+    updated_at: datetime | None = Field(description="Time of the newest reading")
+    stale: bool = Field(description="No reading in the last 90 minutes")
+    source: str
+
+
+class WatchlistResponse(BaseModel):
+    generated_at: datetime
+    cards: list[WatchCardOut] = Field(description="In the order asked for; unknown ids left out")

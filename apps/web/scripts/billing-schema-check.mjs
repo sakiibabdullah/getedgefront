@@ -1,5 +1,5 @@
 // Checks that the tables Alembic created for the web app's billing (schema `billing`: migrations
-// 0008, 0019, 0020) and Pro + API (schema `pro`: migration 0020) have exactly the columns the web
+// 0008, 0019, 0020), Pro + API (schema `pro`: migration 0020) and the watchlist (schema `watch`: 0021) have exactly the columns the web
 // app's code uses (src/lib/billing/db.ts, BillingTables and ProTables). Run in CI on Postgres:
 //   DATABASE_URL=... node scripts/billing-schema-check.mjs
 // Exits 1 on any missing or unexpected table or column.
@@ -21,17 +21,21 @@ const EXPECTED = {
     api_usage: ["key_id", "day", "user_id", "requests"],
     csv_downloads: ["user_id", "day", "downloads"],
   },
+  // v4 Part A (migration 0021): the Premium watchlist
+  watch: {
+    watchlist_items: ["id", "user_id", "station_id", "position", "created_at"],
+  },
 }; // prettier-ignore
 
 const url = process.env.DATABASE_URL ?? "";
-const actual = { billing: {}, pro: {} };
+const actual = { billing: {}, pro: {}, watch: {} };
 if (/^postgres(ql)?(\+psycopg)?:\/\//.test(url)) {
   const { Pool } = await import("pg");
   const pool = new Pool({
     connectionString: url.replace(/^postgres(ql)?(\+psycopg)?:\/\//, "postgresql://"),
   });
   const { rows } = await pool.query(
-    "SELECT table_schema, table_name, column_name FROM information_schema.columns WHERE table_schema IN ('billing', 'pro')",
+    "SELECT table_schema, table_name, column_name FROM information_schema.columns WHERE table_schema IN ('billing', 'pro', 'watch')",
   );
   for (const r of rows) (actual[r.table_schema][r.table_name] ??= []).push(r.column_name);
   await pool.end();
@@ -70,4 +74,4 @@ if (problems.length) {
   console.error("Billing schema drift:\n" + problems.join("\n"));
   process.exit(1);
 }
-console.log(`billing and pro schemas match the web app (${count} tables)`);
+console.log(`billing, pro and watch schemas match the web app (${count} tables)`);
