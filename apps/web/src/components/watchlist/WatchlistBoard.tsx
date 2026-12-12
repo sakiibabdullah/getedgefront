@@ -129,7 +129,7 @@ function Board() {
       ) : !ids.length ? (
         <Empty onAdd={add} />
       ) : view === "cards" ? (
-        <Cards ids={ids} byId={byId} full={full} onAddClick={() => search.current?.focus()} onReorder={move} />
+        <Cards ids={ids} byId={byId} full={full} onAddClick={() => { search.current?.scrollIntoView({ block: "center" }); search.current?.focus(); }} onReorder={move} />
       ) : (
         <Table ids={ids} byId={byId} onUp={up} onRemove={remove} />
       )}
@@ -162,7 +162,8 @@ function AddSearch({
   const [active, setActive] = useState(0);
   const results = useMemo(() => {
     const t = q.trim().toLowerCase();
-    if (!t) return [];
+    // nothing typed yet (the box was focused, or the "+" tile tapped): every settlement station
+    if (!t) return ALLOWED.filter((s) => s.settlement).sort((a, b) => a.id.localeCompare(b.id));
     return ALLOWED.filter(
       (s) => s.id.toLowerCase().startsWith(t) || s.name.toLowerCase().includes(t),
     )
@@ -185,16 +186,18 @@ function AddSearch({
           role="combobox" aria-expanded={open && results.length > 0} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={open && results[active] ? `${id}-opt-${active}` : undefined}
           onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); }}
+          onFocus={() => { setOpen(true); setActive(0); }} onClick={() => setOpen(true)} onBlur={() => setOpen(false)}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
-            else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+            const go = (n: number) => { setOpen(true); setActive(n); document.getElementById(`${id}-opt-${n}`)?.scrollIntoView({ block: "nearest" }); };
+            if (e.key === "ArrowDown") { e.preventDefault(); go(Math.min(active + 1, results.length - 1)); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); go(Math.max(active - 1, 0)); }
             else if (e.key === "Enter" && results[active]) { e.preventDefault(); void pick(results[active].id); }
             else if (e.key === "Escape") setOpen(false);
           }}
           className="flex-1 border-0 bg-transparent text-[14px] outline-none" />
       </div>
       {open && results.length ? (
-        <ul id={listId} role="listbox" aria-label="Stations" className="absolute top-12 right-0 left-0 z-30 flex flex-col rounded-[10px] border border-border bg-surface p-1 shadow-[0_8px_24px_rgba(16,26,28,.12)]">
+        <ul id={listId} role="listbox" aria-label="Stations" data-testid="watchlist-options" className="absolute top-12 right-0 left-0 z-30 flex max-h-[min(360px,60vh)] flex-col overflow-y-auto rounded-[10px] border border-border bg-surface p-1 shadow-[0_8px_24px_rgba(16,26,28,.12)]">
           {results.map((s, i) => {
             const on = ids.includes(s.id);
             return (
