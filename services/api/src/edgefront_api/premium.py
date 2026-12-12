@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Literal, cast
 
@@ -434,3 +434,35 @@ def watchlist(
 def station_sky(session: SessionDep, st: StationDep, now: NowDep) -> s.SkyResponse:
     """Sky now, the climate day hour by hour (METAR past, NBM future), the usual high band."""
     return sky_api.sky(session, st, now)
+
+
+# ---------------------------------------------------------------- v4 Part C: History
+
+
+def _history_day(st: Station, now: datetime, d: str) -> date:
+    """A climate day from ?date=YYYY-MM-DD: not in the future (today is allowed, partial)."""
+    from edgefront_api import history_api  # it imports this module's helpers
+
+    try:
+        day = date.fromisoformat(d)
+    except ValueError as e:
+        raise HTTPException(422, "date must be YYYY-MM-DD") from e
+    if day > history_api.today_of(st, now):
+        raise HTTPException(422, "date is in the future")
+    if day < HISTORY_EARLIEST:
+        raise HTTPException(422, "date is before EdgeFront started collecting")
+    return day
+
+
+HISTORY_EARLIEST = date(2026, 1, 1)
+DateQ = Annotated[str, Query(alias="date", pattern=r"^\d{4}-\d{2}-\d{2}$")]
+
+
+@premium_router.get("/stations/{station_id}/history", response_model=s.HistoryResponse)
+def station_history(
+    session: SessionDep, st: StationDep, now: NowDep, cfg: CfgDep, day: DateQ
+) -> s.HistoryResponse:
+    """One climate day: CLI/DSM, METARs, 5-minute readings, archived forecasts (Premium)."""
+    from edgefront_api import history_api
+
+    return history_api.history(session, st, _history_day(st, now, day), now, cfg)

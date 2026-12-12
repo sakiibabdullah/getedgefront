@@ -8,7 +8,7 @@
  */
 import sea from "@/generated/sea-breeze.json";
 
-export type TabKey = "overview" | "observations" | "forecasts" | "nearby" | "climate" | "rain" | "satellite"; // prettier-ignore
+export type TabKey = "overview" | "observations" | "forecasts" | "nearby" | "climate" | "rain" | "satellite" | "history"; // prettier-ignore
 
 export interface Tab {
   key: TabKey;
@@ -41,6 +41,8 @@ export function tabsFor(sid: string): Tab[] {
       : coastal
       ? { key: "satellite", slug: "satellite", label: "Satellite & sea", premium: true, lock: { title: "Satellite & sea are Premium", text: "Satellite cloud loop and the sea-breeze panel." } }
       : { key: "satellite", slug: "satellite", label: "Satellite", premium: true, lock: { title: "Satellite is Premium", text: "Satellite cloud loop." } },
+    // v4 Part C (design History.dc.html): one past climate day, replayed
+    { key: "history", slug: "history", label: "History", premium: true, lock: { title: "Replay any past day", text: "Every reading of the day, the 5-minute peak vs the hourly METARs, what each forecast said, and the official reports." } },
   ]; // prettier-ignore
 }
 

@@ -15,6 +15,7 @@ const DESCRIPTIONS: Record<Exclude<TabKey, "overview">, (id: string, name: strin
   climate: (id, name) => `Normal and record highs and lows for ${id} (${name}), how often it gets this warm on this date, the warmest months and the year so far, from NOAA RCC-ACIS.`,
   rain: (id, name) => `Rain and snow at ${id} (${name}): today so far, month to date vs the NWS climate report, normals, a radar loop and snowfall.`,
   satellite: (id, name) => `A GOES satellite cloud loop around ${id} (${name})${isCoastal(id) ? `, and whether the wind is coming off the ${isLake(id) ? "lake" : "water"}` : ""}.`,
+  history: (id, name) => `Any past day at ${id} (${name}): the official NWS climate report high and low, every METAR and 5-minute reading, and what the forecasts said.`,
 }; // prettier-ignore
 
 /** A tab's title ("KMIA Forecasts", then the site's " | EdgeFront"), description and canonical URL. */

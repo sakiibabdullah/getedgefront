@@ -250,7 +250,7 @@ function Snow({ d }: { d: PrecipResponse }) {
   const snow = (a: Amount | null) => (!a ? "—" : a.shown === "T" ? "T" : a.shown === "missing" ? "M" : `${a.shown} in`);
   return (
     <Card title="Snowfall" sub="Daily snowfall and snow depth from the CLI" testId="rain-snow">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Snowfall table">
         <table className="w-full border-collapse text-[14px]" data-testid="rain-snow-table">
           <caption className="sr-only">Daily snowfall and snow depth, {month}</caption>
           <thead>

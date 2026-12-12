@@ -153,6 +153,20 @@ def daily_summaries(st: StationDep, session: SessionDep, now: NowDep) -> s.Daily
     return daily.daily_summaries(session, st, now)
 
 
+@router.get("/stations/{station_id}/history-free", response_model=s.HistoryFreeResponse)
+def history_free(
+    st: StationDep,
+    session: SessionDep,
+    now: NowDep,
+    day: Annotated[str, Query(alias="date", pattern=r"^\d{4}-\d{2}-\d{2}$")],
+) -> s.HistoryFreeResponse:
+    """v4 Part C, free: the official CLI high and low of one climate day (History tab)."""
+    from edgefront_api import history_api
+    from edgefront_api.premium import _history_day
+
+    return history_api.history_free(session, st, _history_day(st, now, day), now)
+
+
 @router.get("/stations/{station_id}/climate-today", response_model=s.ClimateTodayResponse)
 def climate_today(st: StationDep, session: SessionDep, now: NowDep) -> s.ClimateTodayResponse:
     return climate_api.climate_today(session, st, now)
