@@ -141,6 +141,7 @@ reference variable: type it literally, do not paste the URL.
 | poll intervals | same five as api | |
 | `STALE_METAR_MINUTES` | `90` | |
 | `DB_SIZE_WARN_BYTES` | `3221225472` (3 GB) | |
+| `FIVE_MIN_RETENTION_DAYS` | `7` | optional; days of 5-minute data kept (v4 Part 0) |
 | `WORKER_UPSTREAM_ENABLED` | `true` | |
 | `LDM_API_BASE_URL` | `https://ldm.getedgefront.com` (v2 Phase 9) | |
 | `MADIS_API_TOKEN` | the madis-api token ([ldm/README.md](ldm/README.md) step 4) | 🔒 |

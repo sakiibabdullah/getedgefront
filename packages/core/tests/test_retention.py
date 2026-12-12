@@ -16,7 +16,7 @@ from edgefront_core.metar_ingest import store_reports, sync_high_events
 from edgefront_core.model_store import upsert_run
 from edgefront_core.models import DailyHighEvent, MetarReport, ModelRun, SourceHealth, Station
 from edgefront_core.registry import load_registry
-from edgefront_core.retention import KEEP_DAYS, run_retention
+from edgefront_core.retention import delete_hf_batches, run_retention
 from edgefront_core.seed import seed
 from edgefront_core.settings import Settings
 from edgefront_core.timeutil import as_utc
@@ -36,47 +36,31 @@ def _load(factory: sessionmaker[Session]) -> None:
         assert res.new > 100
 
 
-def test_retention_prunes_only_beyond_400_days_and_logs_size(
+def test_retention_keeps_metar_cli_dsm_forever_and_logs_size(
     session_factory: sessionmaker[Session],
 ) -> None:
+    """v4 Part 0 (owner 2026-12-12): METAR reports, high events, CLI and DSM are never pruned
+    (they were kept 400 days); the History tab goes back to the first day we collected."""
     _load(session_factory)
     with session_scope(session_factory) as s:
         n0 = s.execute(select(func.count()).select_from(MetarReport)).scalar_one()
+        e0 = s.execute(select(func.count()).select_from(DailyHighEvent)).scalar_one()
         newest = as_utc(s.execute(select(func.max(MetarReport.observed_at))).scalar_one())
-        oldest = as_utc(s.execute(select(func.min(MetarReport.observed_at))).scalar_one())
-    # "now" such that the oldest 12 hours fall beyond the cutoff
-    now = oldest + timedelta(days=KEEP_DAYS, hours=12)
-    with session_scope(session_factory) as s:
-        expect_gone = s.execute(
-            select(func.count())
-            .select_from(MetarReport)
-            .where(MetarReport.observed_at < now - timedelta(days=KEEP_DAYS))
-        ).scalar_one()
-        events = s.execute(select(func.count()).select_from(DailyHighEvent)).scalar_one()
-    assert events > 0
-    assert 0 < expect_gone < n0
-    assert newest > oldest
-
-    out = run_retention(session_factory, now=now, warn_bytes=1)
-    assert out.deleted["metar_reports"] == expect_gone
-    assert out.rows["metar_reports"] == n0 - expect_gone
+    assert n0 > 0
+    assert e0 > 0
+    out = run_retention(session_factory, now=newest + timedelta(days=5 * 365), warn_bytes=1)
+    for t in ("metar_reports", "daily_high_events", "cli_products", "dsm_products"):
+        assert t not in out.deleted
+    assert out.rows["metar_reports"] == n0
+    assert out.rows["daily_high_events"] == e0
     assert out.db_bytes is not None
     assert out.db_bytes > 0
     assert out.warn is True  # 1-byte threshold
     with session_scope(session_factory) as s:
-        # no high event may point at a deleted report
-        dangling = s.execute(
-            select(func.count())
-            .select_from(DailyHighEvent)
-            .where(~DailyHighEvent.report_id.in_(select(MetarReport.id)))
-        ).scalar_one()
-        assert dangling == 0
         h = s.get(SourceHealth, "retention")
         assert h is not None
         assert h.last_success_at is not None
-
-    again = run_retention(session_factory, now=now)
-    assert again.deleted["metar_reports"] == 0
+    again = run_retention(session_factory)
     assert again.warn is False
 
 
@@ -198,3 +182,46 @@ def test_retention_prunes_old_rate_limits_and_long_expired_sessions(
         limits = set(s.execute(select(rl.c.key)).scalars())
     assert sessions == {"live", "expired-2d"}
     assert limits == {"fresh"}
+
+
+def _hf_rows(factory: sessionmaker[Session], now: datetime, ages_h: list[int]) -> None:
+    from edgefront_core.models import HfObservation
+
+    with session_scope(factory) as s:
+        seed(s, load_registry())
+    with session_scope(factory) as s:
+        for age_h in ages_h:
+            at = now - timedelta(hours=age_h)
+            s.add(HfObservation(
+                station_id="KDFW", observed_at=at, source_file="hfmetar.x.gz",
+                fetched_at=at, ingested_at=at, updated_at=at, row_hash="0" * 64,
+            ))  # fmt: skip
+
+
+def test_five_minute_retention_follows_the_setting(session_factory: sessionmaker[Session]) -> None:
+    """FIVE_MIN_RETENTION_DAYS: a 3-day setting keeps 3 days."""
+    now = datetime(2026, 12, 12, 6, 0, tzinfo=UTC)
+    _hf_rows(session_factory, now, [1, 24 * 3 - 1, 24 * 3 + 1, 24 * 6])
+    out = run_retention(session_factory, now=now, hf_keep_days=3)
+    assert out.deleted["hf_observations"] == 2
+    assert out.rows["hf_observations"] == 2
+
+
+def test_five_minute_delete_runs_in_batches(session_factory: sessionmaker[Session]) -> None:
+    """Old 5-minute rows go a batch at a time (each its own transaction) until none are left."""
+    from edgefront_core.models import HfObservation
+
+    now = datetime(2026, 12, 12, 6, 0, tzinfo=UTC)
+    _hf_rows(session_factory, now, [1, *range(24 * 8, 24 * 8 + 7)])  # 1 recent, 7 old
+    gone = delete_hf_batches(session_factory, now - timedelta(days=7), batch=3)
+    assert gone == 7
+    with session_scope(session_factory) as s:
+        assert s.execute(select(func.count()).select_from(HfObservation)).scalar_one() == 1
+    assert delete_hf_batches(session_factory, now - timedelta(days=7), batch=3) == 0
+
+
+def test_five_minute_retention_setting() -> None:
+    assert Settings(_env_file=None).five_min_retention_days == 7
+    assert Settings(_env_file=None, five_min_retention_days=30).five_min_retention_days == 30
+    with pytest.raises(ValueError, match="at least 1"):
+        Settings(_env_file=None, five_min_retention_days=0)

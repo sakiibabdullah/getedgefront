@@ -362,9 +362,11 @@ Add OpenAPI docs in dev only. Use ETag/`Cache-Control: max-age=30` on read endpo
 
 | Table | Keep |
 |---|---|
-| metar_reports | 400 days |
-| daily_high_events | 400 days |
-| dsm_products | 400 days |
+| metar_reports | kept indefinitely (owner 2026-12-12; was 400 days) |
+| daily_high_events | kept indefinitely (was 400 days) |
+| cli_products / dsm_products (raw text included) | kept indefinitely (was 400 days) |
+| hf_observations (5-minute) | `FIVE_MIN_RETENTION_DAYS`, 7 days, every station; deleted in batches |
+| forecast_dailies | 120 days (forecast archive job) |
 | nws_forecasts | latest 3 per station |
 | model_runs / model_values | latest 4 runs per model |
 
@@ -493,6 +495,7 @@ STALE_METAR_MINUTES=90
 NEXT_PUBLIC_SITE_URL=https://getedgefront.com
 # Phase 6
 DB_SIZE_WARN_BYTES=3221225472            # worker: nightly retention warns above 3 GB
+FIVE_MIN_RETENTION_DAYS=7                # worker: days of 5-minute data kept (v4 Part 0)
 WORKER_UPSTREAM_ENABLED=true             # worker: false only in CI's Docker smoke test
 INDEXING_ENABLED=false                   # web: true only after the owner's "go live"
 CSP_MODE=report-only                     # web: report-only | enforce
