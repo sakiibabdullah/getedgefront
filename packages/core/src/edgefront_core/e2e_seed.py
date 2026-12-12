@@ -22,6 +22,9 @@ of the reading. Cases the UI tests need:
 - v4 Part B sun & sky: the METAR sky group changes with the UTC hour (CLR, FEW, SCT, BKN, OVC);
   KDFW has an NBM hourly run (sky and temperature, every hour from 2 h ago to 30 h ahead, cycle
   the hour before now) and a usual-high band (1-4 PM LST) for the current month.
+- v4 Part C history: KDFW's yesterday has an intraday and a final CLI (high 1 °F above the
+  highest METAR), and archived NWS, NBM and GFS daily highs plus NBM percentiles issued before
+  the day began. (KDFW's forecast archive rows are replaced on each run: test database only.)
 - v3 Phase 13 climate: KDFW has 30 years of history for today's calendar date (record high 84 °F
   tied in 1998 and 2017, record low 22 °F in 2006), normals 60/41, and a CLI intraday issued at
   about 4:30 PM CST on each of the last 10 days (the release schedule). Other stations have none.
@@ -50,12 +53,14 @@ from edgefront_core.models import (
     ClimateDaily,
     ClimateNormal,
     CliProduct,
+    ForecastDaily,
     HfFile,
     HfObservation,
     MetarReport,
     ModelRun,
     ModelRunStation,
     ModelValue,
+    NbmPercentile,
     Station,
     UsualHighTime,
 )
@@ -250,7 +255,57 @@ def seed_e2e(now: datetime) -> dict[str, int]:
     out["nearby"] = seed_nearby_e2e(factory, end, now)
     out["climate"] = seed_climate_e2e(factory, now)
     out["sky"] = seed_sky_e2e(factory, now)
+    out["history"] = seed_history_e2e(factory, now)
     return out
+
+
+def seed_history_e2e(factory: sessionmaker[Session], now: datetime) -> int:
+    """KDFW yesterday (climate day): CLIs and the forecasts archived before the day began."""
+    sid = CLIMATE_STATION
+    with session_scope(factory) as s:
+        st = s.get(Station, sid)
+        if st is None:
+            return 0
+        day = climate_date(now, st.tz, "LST") - timedelta(days=1)
+        start, end = climate_day_bounds(day, st.tz, "LST")
+        lst = timedelta(hours=-6)  # America/Chicago standard time
+        hours = [start + timedelta(minutes=53) + timedelta(hours=h) for h in range(24)]
+        temps = [(reading_f(sid, st.tz, t), t) for t in hours if t < now]
+        if not temps:
+            return 0
+        hi, hi_at = max(temps, key=lambda x: (x[0], -x[1].timestamp()))
+        lo, lo_at = min(temps, key=lambda x: (x[0], x[1].timestamp()))
+        s.execute(delete(CliProduct).where(CliProduct.product_id.like(f"e2e-hist-{sid}-%")))
+        s.execute(delete(ForecastDaily).where(ForecastDaily.station_id == sid))
+        s.execute(delete(NbmPercentile).where(NbmPercentile.station_id == sid))
+        for kind, at, mx in (("preliminary", start + timedelta(hours=16, minutes=30), hi),
+                             ("final", end + timedelta(minutes=70), hi + 1)):  # fmt: skip
+            s.add(CliProduct(
+                product_id=f"e2e-hist-{sid}-{kind}", station_id=sid, issuer="KFWD", issued_at=at,
+                climate_date=day, report_kind=kind, max_temp_f=mx,
+                max_time_local=f"{hi_at + lst:%H:%M}", min_temp_f=lo,
+                min_time_local=f"{lo_at + lst:%H:%M}",
+                raw_text=f"CLIMATE REPORT (e2e seed, {kind}) MAXIMUM {mx} MINIMUM {lo}",
+                raw_hash=f"e2e-hist-{kind}", source=MARK, fetched_at=at,
+            ))  # fmt: skip
+        for source, back, value in (
+            ("nws", 3, hi + 2.4),
+            ("nbm", 11, hi + 0.6),
+            ("gfs", 18, hi - 1.2),
+        ):
+            issued = start - timedelta(hours=back)
+            s.add(ForecastDaily(
+                station_id=sid, source=source, issued_at=issued, target_date=day, kind="high",
+                value_f=value, steps=1 if source == "nws" else 24, lead_days=1, created_at=issued,
+            ))  # fmt: skip
+        cycle = (start - timedelta(hours=17)).replace(minute=0, second=0, microsecond=0)
+        valid_end = datetime(day.year, day.month, day.day, tzinfo=UTC) + timedelta(days=1)
+        s.add(NbmPercentile(
+            station_id=sid, cycle_time=cycle, valid_end=valid_end, kind="max", fhr=30,
+            mean_f=hi + 1, sd_f=2, p10_f=hi - 2, p25_f=hi, p50_f=hi + 1, p75_f=hi + 2,
+            p90_f=hi + 4, fetched_at=cycle + timedelta(hours=2),
+        ))  # fmt: skip
+    return 6
 
 
 SKY_STATION = "KDFW"

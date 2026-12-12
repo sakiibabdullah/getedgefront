@@ -3,7 +3,15 @@
  * /api/premium/* routes (services/api/src/edgefront_api/schemas.py, "Premium: 5-minute data").
  */
 import type { TempValue } from "@/lib/temp";
-import type { ClimateDay, DataStatus, HighSoFar, LowSoFar, MetarBrief } from "@/lib/types";
+import type {
+  ClimateDay,
+  DailySummaryRow,
+  DataStatus,
+  HighSoFar,
+  LowSoFar,
+  MetarBrief,
+  MetarOut,
+} from "@/lib/types";
 
 export interface HfSourceRef {
   source: string;
@@ -402,4 +410,70 @@ export interface SkyResponse {
     source: string;
   } | null;
   source: string;
+}
+
+/** v4 Part C: GET /api/premium/stations/{id}/history?date= (services/api history_api.py). */
+export interface HistoryProduct {
+  product: "CLI" | "DSM";
+  kind: string | null;
+  issued_at: string | null;
+  is_correction: boolean;
+  product_id: string | null;
+  raw_text: string | null;
+}
+export interface HistoryPoint {
+  observed_at: string;
+  temp: TempValue | null;
+  temp_c: number | null;
+  qc_failed: boolean;
+  dewpt_c: number | null;
+  wind_dir_deg: number | null;
+  wind_kt: number | null;
+  gust_kt: number | null;
+  raw_message: string | null;
+}
+export interface HistoryForecast {
+  source: string;
+  label: string;
+  value_f: number;
+  issued_at: string;
+}
+export interface HistoryResponse {
+  generated_at: string;
+  station_id: string;
+  date: string;
+  is_today: boolean;
+  tz: string;
+  day_start: string;
+  day_end: string;
+  cli: DailySummaryRow;
+  products: HistoryProduct[];
+  highest_metar: MetarBrief | null;
+  highest_five_minute: HfExtreme | null;
+  five_minute: "ok" | "not_kept" | "not_in_feed" | "none";
+  metars: MetarOut[];
+  readings: HistoryPoint[];
+  forecasts: HistoryForecast[];
+  nbm: {
+    lo: number | null;
+    hi: number | null;
+    percent: number;
+    cycle_time: string;
+    caveat: string;
+  } | null;
+  retention: {
+    metar: "forever";
+    cli_dsm: "forever";
+    five_minute_days: number;
+    forecast_days: number;
+    collecting_since: string | null;
+  };
+}
+/** Free: GET /api/stations/{id}/history-free?date= */
+export interface HistoryFreeResponse {
+  station_id: string;
+  date: string;
+  is_today: boolean;
+  tz: string;
+  cli: DailySummaryRow;
 }

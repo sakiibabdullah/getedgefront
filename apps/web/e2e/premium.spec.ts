@@ -45,6 +45,8 @@ const PREMIUM_ROUTES = [
   // v4 Part A: the watchlist (the list, and the station page star's ids)
   "/api/premium/watchlist",
   "/api/premium/watchlist?only=ids",
+  // v4 Part C: the History tab (one climate day)
+  `/api/premium/stations/KDFW/history?date=${new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10)}`,
   // v4 Part B: sun & sky (METAR cover, NBM hourly sky and temperature, usual-high band)
   "/api/premium/stations/KDFW/sky",
   // station tabs: the Overview's "At a glance" tiles (one call)
@@ -1257,6 +1259,7 @@ const TABS = [
     premium: true,
     lock: "Satellite & sea are Premium",
   },
+  { slug: "/history", name: "History", premium: true, lock: "Replay any past day" },
 ] as const;
 
 test.describe("station tabs (owner 2026-12-09)", () => {
@@ -1273,11 +1276,11 @@ test.describe("station tabs (owner 2026-12-09)", () => {
         await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://getedgefront.com/station/KLAX${t.slug}`);
         await expect(page.getByRole("heading", { level: 1, name: "KLAX" })).toBeVisible();
         const nav = page.getByRole("navigation", { name: "Station sections" });
-        await expect(nav.getByRole("link")).toHaveCount(7);
+        await expect(nav.getByRole("link")).toHaveCount(8);
         await expect(nav.getByRole("link", { name: new RegExp(`^${label.replace("&", "\\&")}`) })).toHaveAttribute("aria-current", "page");
         await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
         // PREMIUM tags: free and signed-out only
-        await expect(nav.getByText("PREMIUM", { exact: true })).toHaveCount(premium ? 0 : 5);
+        await expect(nav.getByText("PREMIUM", { exact: true })).toHaveCount(premium ? 0 : 6);
         if (t.lock) {
           const key = t.slug.slice(1);
           if (premium) await expect(page.getByTestId(`tab-${key}-locked`)).toHaveCount(0);
@@ -1299,7 +1302,7 @@ test.describe("station tabs (owner 2026-12-09)", () => {
     const urls = recordRequests(page);
     await page.goto("/station/KDFW");
     await expect(page.getByTestId("overview-rain-market")).toContainText("Rain markets: Kalshi uses KDFW (Dallas/Fort Worth)");
-    await expect(page.getByTestId("premium-tabs-upsell")).toContainText("Premium adds 5 more tabs for this station");
+    await expect(page.getByTestId("premium-tabs-upsell")).toContainText("Premium adds 6 more tabs for this station");
     await page.goto("/station/KDFW/rain");
     const rain = page.getByTestId("tab-rain-free");
     await expect(rain.getByTestId("rain-market")).toContainText("Kalshi uses KDFW (Dallas/Fort Worth)");
@@ -1673,5 +1676,94 @@ test.describe("sun & sky (v4 Part B)", () => {
     expect(r.headers()["cache-control"]).toBe("private, no-store");
     expect((await page.request.get("/api/premium/stations/KZZZ/sky")).status()).toBe(400);
     await axe(page, "sun & sky premium");
+  }); // prettier-ignore
+});
+
+// ---------------------------------------------------------------- v4 Part C: history
+
+/** Yesterday's climate date at KDFW (CST, UTC−6): the History tab's default day. */
+const dfwDay = (back: number) =>
+  new Date(Date.now() - 6 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
+/** Only in the Premium day or its rendering. */
+const HISTORY_MARKERS = ["history-tiles", "Highest 5-minute", "What the forecasts said", "CLIMATE REPORT (e2e seed", "highest_five_minute", "history-csv"]; // prettier-ignore
+
+test.describe("history tab (v4 Part C)", () => {
+  for (const state of ["signed-out", "free"] as const) {
+    test(`${state}: the date, the CLI high and low, the lock; no Premium data, 403`, async ({ page, request }, info) => {
+      if (state === "free") await userIn(page, info, "free");
+      const api = state === "free" ? page.request : request;
+      const urls = recordRequests(page);
+      await page.goto("/station/KDFW/history");
+      const free = page.getByTestId("tab-history-free");
+      await expect(free.getByTestId("history-picker")).toBeVisible();
+      await expect(free.getByTestId("history-free-day")).toContainText(/^\w+day, \w+ \d{1,2}, \d{4} · final/);
+      await expect(free.getByTestId("history-free-cli")).toHaveText(/^CLI high \d+° · low \d+°$/);
+      await expect(page.getByTestId("tab-history-locked").getByTestId("tab-lock")).toContainText("Replay any past day");
+      await free.getByRole("link", { name: "Previous day" }).click();
+      await expect(page).toHaveURL(new RegExp(`/station/KDFW/history\\?date=${dfwDay(2)}$`));
+      await expect(free.getByTestId("history-free-day")).toContainText("no CLI received");
+      expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+      const day = dfwDay(1);
+      for (const path of [`/api/premium/stations/KDFW/history?date=${day}`, `/api/premium/history/KDFW/${day}.csv`]) {
+        const r = await api.get(path);
+        expect(r.status(), path).toBe(403);
+        expect(r.headers()["cache-control"]).toContain("private, no-store");
+      }
+      const freeJson = await (await api.get(`/api/stations/KDFW/history-free?date=${day}`)).text();
+      expect(freeJson).not.toContain("CLIMATE REPORT");
+      for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
+        const html = await (await api.get(`/station/KDFW/history?date=${day}`, { headers })).text();
+        for (const m of HISTORY_MARKERS) expect(html, m).not.toContain(m);
+      }
+      await axe(page, `history ${state}`);
+    }); // prettier-ignore
+  }
+
+  test("Premium: yesterday by default, tiles, comparison, chart and table, forecasts, reports, CSV", async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await userIn(page, info, "trialing");
+    await page.goto("/station/KDFW/history?date=2099-01-01"); // a future date falls back to yesterday
+    const h = page.getByTestId("history");
+    await expect(h.getByTestId("history-picker").locator('[aria-current="date"]')).toBeVisible();
+    await expect(h.getByTestId("history-subtitle")).toContainText("Climate day midnight to midnight CST · final · the CLI high beat the highest hourly METAR by 1°");
+    await expect(h.getByTestId("tile-cli-high")).toContainText(/\d+°.*final, issued/);
+    await expect(h.getByTestId("tile-metar-high")).toContainText(/\d+°\d{1,2}:53 [AP]M · \d+\.\d+ °F/);
+    await expect(h.getByTestId("tile-five-high")).toContainText(/\d+°\d{1,2}:\d{2} [AP]M · \d+(\.\d)? °C → \d+\.\d+ °F/);
+    const chart = h.getByTestId("history-chart");
+    await expect(chart.getByRole("img")).toHaveAttribute("aria-labelledby", "day-sum-KDFW");
+    expect(await chart.getByTestId("history-metar-dot").count()).toBeGreaterThan(0);
+    await expect(chart.getByTestId("history-five-line").first()).toBeAttached();
+    await expect(chart.getByTestId("history-cli-line")).toContainText("CLI high");
+    await expect(h.getByTestId("history-summary")).toContainText("The final CLI reported");
+    await chart.getByRole("button", { name: "Wind" }).click();
+    await expect(chart.getByRole("button", { name: "Wind" })).toHaveAttribute("aria-pressed", "true");
+    await h.getByTestId("history-table-toggle").click();
+    const table = h.getByTestId("history-table");
+    await expect(table.getByRole("row").nth(1)).toBeVisible();
+    await expect(table).toContainText("5-minute");
+    await expect(table).toContainText("METAR");
+    const fc = h.getByTestId("history-forecasts");
+    await expect(fc).toContainText("NWS forecast");
+    await expect(fc).toContainText("+1°"); // NWS said CLI high + 1 (seed)
+    await expect(fc).toContainText("NBM most likely");
+    const reports = h.getByTestId("history-reports");
+    await expect(reports).toContainText("CLI · final");
+    await expect(reports).toContainText("CLI · intraday");
+    await expect(reports).toContainText(/METAR · \d+ routine \+ \d+ SPECI/);
+    await expect(h.getByTestId("history-retention")).toContainText("5-minute readings for 7 days; the forecast archive for 120 days");
+    const csv = await page.request.get(`/api/premium/history/KDFW/${dfwDay(1)}.csv`);
+    expect(csv.status()).toBe(200);
+    expect(csv.headers()["content-type"]).toContain("text/csv");
+    expect(csv.headers()["cache-control"]).toContain("private, no-store");
+    const text = await csv.text();
+    expect(text.split("\r\n")[0]).toBe("time_utc,time_local,source,temp_c,temp_f,dewpoint_f,wind_dir,wind_kt,gust_kt,raw");
+    expect(text).toMatch(/\r\n\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z,\d{4}-\d{2}-\d{2} \d{2}:\d{2} C[SD]T,(METAR|5-minute),/);
+    expect((await page.request.get("/api/premium/history/KDFW/2099-01-01.csv")).status()).toBe(400);
+    expect((await page.request.get("/api/premium/stations/KDFW/history?date=bad")).status()).toBe(400);
+    // a day older than the 5-minute window: METARs stay, the 5-minute parts say why
+    await page.goto(`/station/KDFW/history?date=${dfwDay(9)}`);
+    await expect(page.getByTestId("tile-five-high")).toContainText("5-minute readings are kept 7 days; this day is older.");
+    await expect(page.getByTestId("history-forecasts")).toContainText("No archived forecast for this day.");
+    await axe(page, "history premium");
   }); // prettier-ignore
 });

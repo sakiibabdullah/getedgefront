@@ -110,8 +110,8 @@ function Upsell({ sid }: { sid: string }) {
   return (
     <section aria-labelledby="h-upsell" data-testid="premium-tabs-upsell" className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#F0D9BF] bg-[#FFF8F0] px-[22px] py-[18px]">
       <div className="flex flex-col gap-1">
-        <h2 id="h-upsell" className="font-display text-[17px] font-semibold">Premium adds 5 more tabs for this station</h2>
-        <span className="text-[13.5px] text-muted">5-minute data, nearby stations upwind first, NBM forecast ranges, model accuracy, climate charts, rain tracker and radar, satellite{isCoastal(sid) ? (isLake(sid) ? " and lake breeze" : " and sea breeze") : ""}.</span>
+        <h2 id="h-upsell" className="font-display text-[17px] font-semibold">Premium adds 6 more tabs for this station</h2>
+        <span className="text-[13.5px] text-muted">5-minute data, nearby stations upwind first, NBM forecast ranges, model accuracy, climate charts, rain tracker and radar, satellite{isCoastal(sid) ? (isLake(sid) ? " and lake breeze" : " and sea breeze") : ""}, and any past day replayed.</span>
       </div>
       <TrialButton />
     </section>

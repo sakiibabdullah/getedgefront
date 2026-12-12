@@ -367,7 +367,7 @@ function Accuracy({ d, stationId }: { d: AccuracyResponse; stationId: string }) 
       {rows.length === 0 ? (
         <p className="text-[13.5px] text-text-2">No forecasts have been checked against the climate report yet.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Model accuracy table">
           <table className="w-full border-collapse text-[14px]" data-testid="fc-accuracy-table">
             <caption className="sr-only">Model accuracy for the next-day {kind} at {stationId}, last {win} days</caption>
             <thead>

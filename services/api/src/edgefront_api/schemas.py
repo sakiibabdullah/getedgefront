@@ -1196,3 +1196,82 @@ class SkyResponse(BaseModel):
     nbm_cycle: datetime | None
     usual_high: UsualHighOut | None
     source: str
+
+
+# ---------------------------------------------------------------- v4 Part C: History
+
+
+class HistoryProductOut(BaseModel):
+    product: Literal["CLI", "DSM"]
+    kind: str | None = Field(description="CLI: preliminary (intraday) | final; DSM: so_far | final")
+    issued_at: datetime | None
+    is_correction: bool
+    product_id: str | None
+    raw_text: str | None
+
+
+class HistoryPointOut(BaseModel):
+    """One 5-minute reading, slimmed for the day chart and the CSV."""
+
+    observed_at: datetime
+    temp: TempValueOut | None = Field(description="None: missing, off grid or QC-failed")
+    temp_c: float | None
+    qc_failed: bool
+    dewpt_c: float | None
+    wind_dir_deg: int | None
+    wind_kt: int | None
+    gust_kt: int | None
+    raw_message: str | None
+
+
+class HistoryForecastOut(BaseModel):
+    source: str
+    label: str
+    value_f: int = Field(description="Whole °F, NWS rounding of the archived value")
+    issued_at: datetime = Field(description="The last one issued before the climate day began")
+
+
+class HistoryNbmOut(BaseModel):
+    lo: int | None = Field(description="None: open range below hi")
+    hi: int | None = Field(description="None: open range above lo")
+    percent: int
+    cycle_time: datetime
+    caveat: str
+
+
+class RetentionOut(BaseModel):
+    metar: Literal["forever"] = "forever"
+    cli_dsm: Literal["forever"] = "forever"
+    five_minute_days: int
+    forecast_days: int
+    collecting_since: date | None = Field(description="This station's oldest stored METAR (date)")
+
+
+class HistoryResponse(BaseModel):
+    generated_at: datetime
+    station_id: str
+    date: date
+    is_today: bool
+    tz: str
+    day_start: datetime
+    day_end: datetime
+    cli: DailySummaryRow
+    products: list[HistoryProductOut] = Field(description="Every CLI and DSM issued for the day")
+    highest_metar: MetarBrief | None = Field(description="Highest routine (hourly) METAR")
+    highest_five_minute: HfExtremeOut | None
+    five_minute: Literal["ok", "not_kept", "not_in_feed", "none"]
+    metars: list[MetarOut] = Field(description="METAR and SPECI of the day, oldest first")
+    readings: list[HistoryPointOut] = Field(description="5-minute readings of the day")
+    forecasts: list[HistoryForecastOut]
+    nbm: HistoryNbmOut | None
+    retention: RetentionOut
+
+
+class HistoryFreeResponse(BaseModel):
+    """Free: the date and the official CLI high and low only."""
+
+    station_id: str
+    date: date
+    is_today: bool
+    tz: str
+    cli: DailySummaryRow
