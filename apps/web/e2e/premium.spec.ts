@@ -1581,6 +1581,24 @@ test.describe("watchlist (v4 Part A)", () => {
   }); // prettier-ignore
 });
 
+test("watchlist: the + tile opens the full station list, no typing needed", async ({ page }, info) => {
+  await userIn(page, info, "trialing");
+  await page.goto("/watchlist");
+  await page.getByTestId("watchlist-empty").getByRole("button").first().click(); // one suggested station
+  await page.getByTestId("watchlist-add-card").click();
+  const list = page.getByTestId("watchlist-options");
+  await expect(list).toBeVisible();
+  expect(await list.getByRole("option").count()).toBe(registry.stations.length); // every settlement station
+  await expect(list.getByRole("option").first()).toBeVisible();
+  const pick = list.getByRole("option", { name: /^KPHL/ });
+  await pick.scrollIntoViewIfNeeded();
+  await pick.click();
+  await expect(page.getByTestId("watch-card-KPHL")).toBeVisible();
+  await expect(list).toHaveCount(0);
+  await page.getByTestId("watchlist-add").fill("Phila");
+  await expect(page.getByRole("option", { name: /^KPHL/ })).toContainText("on your list");
+}); // prettier-ignore
+
 // ---------------------------------------------------------------- v4 Part B: sun & sky
 
 /** Only in the Premium sky response or its rendering (the free card has sun times only). */
