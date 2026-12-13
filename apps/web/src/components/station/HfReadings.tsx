@@ -9,7 +9,7 @@ import { usePremiumData, usePremiumTier } from "@/lib/premium/client";
 import type { HfReading, HfSeriesResponse } from "@/lib/premium/types";
 import { conversionTooltip, fmtC, fmtFExact, tempFromC } from "@/lib/temp";
 import { formatLocalTime, formatZulu, minutesSince } from "@/lib/time";
-import { skyText } from "@/lib/units";
+import { formatWind, skyText } from "@/lib/units";
 
 import { TrialButton } from "../billing/TrialButton";
 import { LockIcon } from "../LockIcon";
@@ -30,10 +30,7 @@ type Range = (typeof RANGES)[number];
 const vis = (v: number | null) => (v === null ? "—" : `${v % 1 === 0 ? v.toFixed(0) : Number(v.toFixed(2))} mi`); // prettier-ignore
 
 function wind(r: HfReading): string {
-  if (r.wind_kt === null) return "—";
-  if (r.wind_kt === 0) return "Calm";
-  const dir = r.wind_dir_deg === null ? "—" : `${String(r.wind_dir_deg).padStart(3, "0")}°`;
-  return `${dir} ${r.wind_kt} kt${r.gust_kt ? ` G${r.gust_kt}` : ""}`;
+  return formatWind({ dir: r.wind_dir_deg, kt: r.wind_kt, gust: r.gust_kt });
 }
 
 export function HfReadings({ stationId, tz }: { stationId: string; tz: string }) {

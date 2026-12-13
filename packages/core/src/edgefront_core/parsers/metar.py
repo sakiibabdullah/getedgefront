@@ -18,7 +18,7 @@ ReportType = Literal["METAR", "SPECI"]
 
 _TIME = re.compile(r"^(\d{2})(\d{2})(\d{2})Z$")
 _WIND = re.compile(r"^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT$")
-_WIND_VAR = re.compile(r"^\d{3}V\d{3}$")
+_WIND_VAR = re.compile(r"^(\d{3})V(\d{3})$")
 _VIS_WHOLE = re.compile(r"^\d{1,2}$")
 _VIS = re.compile(r"^([MP])?(\d{1,2}|\d/\d{1,2})SM$")
 _SKY = re.compile(r"^(FEW|SCT|BKN|OVC|VV)(\d{3}|///)(CB|TCU)?$")
@@ -30,6 +30,14 @@ _TGROUP = re.compile(r"^T([01])(\d{3})(?:([01])(\d{3}))?$")
 _MAX6 = re.compile(r"^1([01])(\d{3})$")
 _MIN6 = re.compile(r"^2([01])(\d{3})$")
 _EXT24 = re.compile(r"^4([01])(\d{3})([01])(\d{3})$")
+# v4.1: present weather (FMH-1 12.6.8): intensity/proximity, descriptor, phenomena, e.g. -RA,
+# +TSRA, VCSH, BR, FZFG, -SHSNRA. At least one descriptor or phenomenon.
+_WX = re.compile(
+    r"^(?P<int>[-+]|VC)?(?P<desc>MI|PR|BC|DR|BL|SH|TS|FZ)?"
+    r"(?P<ph>(?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*)$"
+)
+_PK_WND = re.compile(r"^(\d{3})(\d{2,3})/(\d{2})?(\d{2})$")  # RMK PK WND dddff(f)/(hh)mm
+_TEND = re.compile(r"^5([0-8])(\d{3})$")  # RMK 5appp: 3-hour pressure tendency
 
 
 @dataclass
@@ -71,7 +79,18 @@ class Metar:
     # an inch). P0000 = a trace (stored as 0 with the flag); P//// = indeterminate (None).
     precip_1h_in: Decimal | None = None
     precip_1h_trace: bool = False
-    unparsed: list[str] = field(default_factory=list)  # main-body tokens not decoded (wx, RVR…)
+    unparsed: list[str] = field(default_factory=list)  # main-body tokens not decoded (RVR…)
+    # v4.1 (Nearby detail): decoded from the raw text on request, not stored in columns
+    dewpt_precision: Literal["tenths", "whole"] | None = None
+    wind_var_from: int | None = None  # dddVddd: direction varying between these
+    wind_var_to: int | None = None
+    present_wx: list[str] = field(default_factory=list)  # as reported, e.g. ["-RA", "BR"]
+    peak_wind_dir: int | None = None  # RMK PK WND
+    peak_wind_kt: int | None = None
+    peak_wind_hour: int | None = None  # UTC; None in the group = the report's hour
+    peak_wind_minute: int | None = None
+    tendency_code: int | None = None  # RMK 5appp: a
+    tendency_hpa: Decimal | None = None  # signed: 0-3 rising, 4 steady, 5-8 falling
 
 
 class MetarParseError(ValueError):
@@ -139,8 +158,8 @@ def parse_metar(raw: str) -> Metar:
                 out.wind_dir_deg = int(w.group(1))
             out.wind_kt = int(w.group(2))
             out.gust_kt = int(w.group(3)) if w.group(3) else None
-        elif _WIND_VAR.match(tok):
-            pass  # variable-direction range; direction itself is in the wind group
+        elif (wv := _WIND_VAR.match(tok)) is not None:
+            out.wind_var_from, out.wind_var_to = int(wv.group(1)), int(wv.group(2))
         elif _VIS_WHOLE.match(tok) and (v := _VIS.match(nxt)) and "/" in v.group(2):
             # "1 1/2SM": whole part + fraction in the next token
             out.vis_mi = Decimal(tok) + _frac(v.group(2))
@@ -156,14 +175,26 @@ def parse_metar(raw: str) -> Metar:
             out.temp_c = _whole_c(t.group(1))
             out.dewpt_c = _whole_c(t.group(2)) if t.group(2) else None
             out.temp_precision = "whole"
+            out.dewpt_precision = "whole" if t.group(2) else None
         elif (a := _ALTIM.match(tok)) is not None:
             out.altim_inhg = Decimal(a.group(1)) / 100
+        elif tok and (wx := _WX.match(tok)) is not None and (wx.group("desc") or wx.group("ph")):
+            out.present_wx.append(tok)
         else:
             out.unparsed.append(tok)
         j += 1
 
-    for tok in remarks:
-        if (s := _SLP.match(tok)) is not None:
+    for k, tok in enumerate(remarks):
+        if tok == "PK" and remarks[k + 1 : k + 2] == ["WND"] and k + 2 < len(remarks):
+            if (pk := _PK_WND.match(remarks[k + 2])) is not None:
+                out.peak_wind_dir, out.peak_wind_kt = int(pk.group(1)), int(pk.group(2))
+                out.peak_wind_hour = int(pk.group(3)) if pk.group(3) else None
+                out.peak_wind_minute = int(pk.group(4))
+        elif (te := _TEND.match(tok)) is not None:
+            code, tenths = int(te.group(1)), Decimal(te.group(2)) / 10
+            out.tendency_code = code
+            out.tendency_hpa = Decimal(0) if code == 4 else (tenths if code < 4 else -tenths)
+        elif (s := _SLP.match(tok)) is not None:
             out.slp_hpa = _slp(s.group(1))
         elif (t := _TGROUP.match(tok)) is not None:
             # Tenths group is preferred over the whole-degree body value (§6.1).
@@ -171,6 +202,7 @@ def parse_metar(raw: str) -> Metar:
             out.temp_precision = "tenths"
             if t.group(3):
                 out.dewpt_c = _tenths(t.group(3), t.group(4))
+                out.dewpt_precision = "tenths"
         elif (x := _MAX6.match(tok)) is not None:
             out.max6h_c = _tenths(x.group(1), x.group(2))
         elif (x := _MIN6.match(tok)) is not None:

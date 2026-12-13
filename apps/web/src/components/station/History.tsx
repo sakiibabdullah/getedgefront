@@ -36,6 +36,7 @@ import { usePremiumData } from "@/lib/premium/client";
 import type { HistoryFreeResponse, HistoryResponse } from "@/lib/premium/types";
 import { fmtFExact, spokenTemp } from "@/lib/temp";
 import { formatLocalTime, formatZulu, tzAbbrev } from "@/lib/time";
+import { formatWind } from "@/lib/units";
 
 interface Props {
   stationId: string;
@@ -314,7 +315,7 @@ function DayTable({ h }: { h: HistoryResponse }) {
               <td className="px-3 py-2">{r.source}</td>
               <td className="px-3 py-2 font-mono" title={r.temp_f_exact ? `${r.temp_f_exact} °F unrounded (${r.temp_c} °C)` : undefined}>{r.temp_f != null ? `${r.temp_f}°` : r.temp_c != null ? `${r.temp_c} °C` : "—"}</td>
               <td className="px-3 py-2 font-mono">{r.dewpoint_f != null ? `${r.dewpoint_f}°` : "—"}</td>
-              <td className="px-3 py-2 font-mono whitespace-nowrap">{r.wind_kt != null ? `${r.wind_dir ?? "VRB"}° ${r.wind_kt} kt${r.gust_kt ? ` G${r.gust_kt}` : ""}` : "—"}</td>
+              <td className="px-3 py-2 font-mono whitespace-nowrap">{formatWind({ dir: r.wind_dir, kt: r.wind_kt, gust: r.gust_kt })}</td>
               <td className="px-3 py-2 font-mono text-[11.5px] text-muted">{r.raw || "—"}</td>
             </tr>
           ))}

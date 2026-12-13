@@ -5,7 +5,7 @@ import { breakAtGaps, findGaps } from "./gaps";
 import { searchStations } from "./search";
 import { formatLocalTime, formatZulu, hhmmTo12h, relativeAge, tzAbbrev } from "./time";
 import { uiStateFor } from "./uiState";
-import { cToFDisplay, fmtMetarWind, fmtMphWind, fmtPrecip } from "./units";
+import { cToFDisplay, fmtMetarWind, fmtMphWind, fmtPrecip, formatWind } from "./units";
 
 const utc = (s: string) => Date.parse(s);
 
@@ -172,8 +172,8 @@ describe("status → UI state", () => {
 
 describe("units display", () => {
   it("METAR wind is knots, DSM/CLI wind is mph", () => {
-    expect(fmtMetarWind(330, false, 16, 23)).toBe("330° 16 kt G23");
-    expect(fmtMetarWind(null, true, 3, null)).toBe("VRB 3 kt");
+    expect(fmtMetarWind(330, false, 16, 23)).toBe("330° 16 kt gust 23");
+    expect(fmtMetarWind(null, true, 3, null)).toBe("Variable 3 kt");
     expect(fmtMetarWind(0, false, 0, null)).toBe("Calm");
     expect(fmtMetarWind(null, false, null, null)).toBe("—");
     expect(fmtMphWind(300, 32)).toBe("32 mph from WNW (300°)");
@@ -202,3 +202,21 @@ describe("gaps", () => {
     expect(breakAtGaps(pts).map((p) => p[1])).toEqual([1, 2, null, 5]);
   });
 });
+
+// v4.1: one wind format everywhere (owner): the METAR groups as the parser decodes them
+describe("formatWind", () => {
+  it.each([
+    ["00000KT", { dir: 0, kt: 0, gust: null }, "Calm"],
+    ["VRB04KT", { dir: null, kt: 4, gust: null, variable: true }, "Variable 4 kt"],
+    ["11012G21KT", { dir: 110, kt: 12, gust: 21 }, "110° 12 kt gust 21"],
+    ["11012KT 080V140", { dir: 110, kt: 12, gust: null, varFrom: 80, varTo: 140 }, "110° 12 kt, varying 080°–140°"],
+    ["no wind group", { dir: null, kt: null, gust: null }, "—"],
+  ])("%s", (_group, w, want) => {
+    expect(formatWind(w)).toBe(want);
+  });
+  it("never prints 12G21", () => {
+    expect(formatWind({ dir: 160, kt: 16, gust: 24 })).toBe("160° 16 kt gust 24");
+    expect(formatWind({ dir: 90, kt: 5, gust: null })).toBe("090° 5 kt");
+    expect(formatWind({ dir: null, kt: 7, gust: null })).toBe("7 kt, direction not reported");
+  });
+}); // prettier-ignore

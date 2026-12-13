@@ -170,6 +170,65 @@ export interface NearbyStation {
   high_so_far: NearbyExtreme | null;
   low_so_far: NearbyExtreme | null;
   no_recent_reading: boolean;
+  /** v4.1 Nearby detail (the tab's response only) */
+  vs_settlement?: number | null;
+  detail?: NearbyMetarDetail | null;
+  events?: NearbyEvent[];
+}
+
+/** v4.1: the station's latest METAR/SPECI, decoded. */
+export interface NearbyMetarDetail {
+  observed_at: string;
+  report_type: "METAR" | "SPECI";
+  raw: string;
+  temp: TempValue | null;
+  dewpt_f: number | null;
+  dewpt_f_exact: number | null;
+  dewpt_precision: "tenths" | "whole" | null;
+  rh: number | null;
+  wind_dir_deg: number | null;
+  wind_kt: number | null;
+  gust_kt: number | null;
+  wind_variable: boolean;
+  wind_var_from: number | null;
+  wind_var_to: number | null;
+  peak_wind: { dir_deg: number; kt: number; at: string | null } | null;
+  vis_mi: number | null;
+  weather: { code: string; text: string }[];
+  sky: { cover: string; base_ft: number | null; type?: string | null }[];
+  clouds: { cover: string; base_ft: number | null; kind: "ceiling" | "lowest" } | null;
+  pressure_hpa: number | null;
+  pressure_source: "slp" | "altimeter" | null;
+  pressure_change_3h: { hpa: number; source: "reports" | "5appp"; since: string | null } | null;
+  precip_1h_in: number | null;
+  precip_1h_trace: boolean;
+}
+
+export type NearbyEventKind = "precip" | "wind" | "temp" | "pressure" | "sky";
+export interface NearbyEvent {
+  at: string;
+  station_ids: string[];
+  kind: NearbyEventKind;
+  text: string;
+  report_type: "METAR" | "SPECI";
+}
+
+export interface NearbySeries {
+  station_id: string;
+  source: "hfmetar" | "metar";
+  points: { t: string; f: number }[];
+}
+
+export interface NearbySummary {
+  range_lo: number | null;
+  range_hi: number | null;
+  range_count: number;
+  warmest: string[];
+  warmest_f: number | null;
+  warmest_vs_settlement: number | null;
+  upwind: string[];
+  upwind_basis: "wind" | "calm" | "variable" | "missing";
+  precip: { station_id: string; text: string; since: string | null }[];
 }
 
 export interface NearbyResponse {
@@ -184,6 +243,10 @@ export interface NearbyResponse {
   };
   stations: NearbyStation[];
   notice: { station_id: string; text: string } | null;
+  /** v4.1 Nearby detail */
+  summary?: NearbySummary | null;
+  series?: NearbySeries[];
+  events?: NearbyEvent[];
 }
 
 export interface MapNearbyStation {

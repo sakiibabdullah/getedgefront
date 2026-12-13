@@ -10,7 +10,7 @@ import type { HfSeriesResponse } from "@/lib/premium/types";
 import { fmtFExact } from "@/lib/temp";
 import { formatLocalTime, formatZulu } from "@/lib/time";
 import type { ObservedResponse } from "@/lib/types";
-import { COVER_RANK, cToFDisplay, fmtMetarWind } from "@/lib/units";
+import { COVER_RANK, cToFDisplay, fmtMetarWind, formatWind } from "@/lib/units";
 
 import { TrialButton } from "../billing/TrialButton";
 import { LockIcon } from "../Chrome";
@@ -263,9 +263,11 @@ export function ObservedChart({ data, tz }: { data: ObservedResponse; tz: string
           <span>RH {latestHf.rh !== null ? `${latestHf.rh}% (computed)` : "—"}</span>
           <span>
             Wind{" "}
-            {latestHf.wind_kt === null
-              ? "—"
-              : `${latestHf.wind_dir_deg ?? "—"}° ${latestHf.wind_kt} kt${latestHf.gust_kt ? ` G${latestHf.gust_kt}` : ""}`}
+            {formatWind({
+              dir: latestHf.wind_dir_deg,
+              kt: latestHf.wind_kt,
+              gust: latestHf.gust_kt,
+            })}
           </span>
           <span>
             Altim {latestHf.altim_inhg !== null ? `${latestHf.altim_inhg.toFixed(2)} inHg` : "—"}

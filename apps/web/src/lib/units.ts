@@ -28,17 +28,37 @@ export function compassPoint(deg: number | null | undefined): string | null {
   return COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16] ?? null;
 }
 
-/** METAR wind, knots: "330° 16 kt G23", "VRB 3 kt", "Calm", "—". */
+/**
+ * Wind, knots, one format everywhere (owner v4.1): "110° 12 kt gust 21", "Calm", "Variable 4 kt",
+ * "110° 12 kt, varying 080°–140°" (dddVddd), "—" (no wind group). Never "12G21".
+ */
+export function formatWind(w: {
+  dir: number | null;
+  kt: number | null;
+  gust?: number | null;
+  variable?: boolean;
+  varFrom?: number | null;
+  varTo?: number | null;
+}): string {
+  if (w.kt === null) return "—";
+  const g = w.gust ? ` gust ${w.gust}` : "";
+  if (w.kt === 0 && !w.gust) return "Calm";
+  if (w.variable) return `Variable ${w.kt} kt${g}`;
+  if (w.dir === null) return `${w.kt} kt${g}, direction not reported`;
+  const range = w.varFrom != null && w.varTo != null ? `, varying ${pad3(w.varFrom)}°–${pad3(w.varTo)}°` : "";
+  return `${pad3(w.dir)}° ${w.kt} kt${g}${range}`;
+} // prettier-ignore
+
+const pad3 = (n: number) => String(n).padStart(3, "0");
+
+/** METAR wind (the report's columns): see formatWind. */
 export function fmtMetarWind(
   dir: number | null,
   vrb: boolean,
   kt: number | null,
   gust: number | null,
 ): string {
-  if (kt === null) return "—";
-  if (kt === 0 && !gust) return "Calm";
-  const d = vrb ? "VRB" : dir === null ? "—" : `${String(dir).padStart(3, "0")}°`;
-  return `${d} ${kt} kt${gust ? ` G${gust}` : ""}`;
+  return formatWind({ dir, kt, gust, variable: vrb });
 }
 
 /** DSM/CLI wind, mph (labelled — never mixed with METAR knots). */

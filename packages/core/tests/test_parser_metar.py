@@ -73,7 +73,8 @@ def test_speci_without_t_group_uses_whole_degrees() -> None:
     m = parse_metar("SPECI KPHL 231148Z 23008KT 4SM BR BKN004 OVC060 14/13 A2988 RMK AO2 $")
     assert m.report_type == "SPECI"
     assert (m.temp_c, m.dewpt_c, m.temp_precision) == (Decimal(14), Decimal(13), "whole")
-    assert m.unparsed == ["BR"]
+    assert m.unparsed == []
+    assert m.present_wx == ["BR"]  # v4.1: present weather is decoded
 
 
 def test_cor_flag() -> None:
@@ -176,3 +177,52 @@ def test_resolve_observed_at_month_rollover() -> None:
 )
 def test_synoptic_hour(obs: datetime, expected: datetime | None) -> None:
     assert synoptic_hour(obs) == expected
+
+
+# ---------------------------------------------------------------- v4.1: Nearby detail groups
+
+
+@pytest.mark.parametrize(
+    ("group", "want"),
+    [
+        ("00000KT", (0, False, 0, None, None, None)),
+        ("VRB04KT", (None, True, 4, None, None, None)),
+        ("11012G21KT", (110, False, 12, 21, None, None)),
+        ("11012KT 080V140", (110, False, 12, None, 80, 140)),
+    ],
+)
+def test_wind_groups(group: str, want: tuple[object, ...]) -> None:
+    m = parse_metar(f"KMIA 132153Z {group} 10SM CLR 24/20 A2998")
+    got = (m.wind_dir_deg, m.wind_vrb, m.wind_kt, m.gust_kt, m.wind_var_from, m.wind_var_to)
+    assert got == want
+
+
+def test_missing_wind_group() -> None:
+    m = parse_metar("KMIA 132153Z 10SM CLR 24/20 A2998")
+    assert (m.wind_dir_deg, m.wind_kt, m.gust_kt, m.wind_vrb) == (None, None, None, False)
+
+
+def test_present_weather_peak_wind_and_tendency() -> None:
+    m = parse_metar(
+        "SPECI KHST 132155Z 08011KT 2SM +TSRA BR VCSH R09/2000FT BKN008CB OVC020 24/21 A2996 "
+        "RMK AO2 PK WND 11028/2131 SLP145 P0002 T02390206 56012"
+    )
+    assert m.present_wx == ["+TSRA", "BR", "VCSH"]
+    assert m.unparsed == ["R09/2000FT"]  # RVR stays undecoded
+    assert (m.peak_wind_dir, m.peak_wind_kt, m.peak_wind_hour, m.peak_wind_minute) == (
+        110, 28, 21, 31,
+    )  # fmt: skip
+    assert (m.tendency_code, m.tendency_hpa) == (6, Decimal("-1.2"))
+    assert (m.dewpt_c, m.dewpt_precision) == (Decimal("20.6"), "tenths")
+    assert (m.precip_1h_in, m.precip_1h_trace) == (Decimal("0.02"), False)
+
+
+def test_peak_wind_minutes_only_and_rising_tendency() -> None:
+    m = parse_metar(
+        "KFLL 132153Z 11016G24KT 10SM BKN020 24/21 A2997 RMK AO2 PK WND 110105/45 52008"
+    )
+    assert (m.peak_wind_dir, m.peak_wind_kt, m.peak_wind_hour, m.peak_wind_minute) == (
+        110, 105, None, 45,
+    )  # fmt: skip
+    assert m.tendency_hpa == Decimal("0.8")
+    assert m.dewpt_precision == "whole"
