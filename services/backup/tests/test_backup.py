@@ -119,3 +119,67 @@ def test_main_alerts_on_any_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("BACKUP_S3_BUCKET", raising=False)  # misconfigured: KeyError inside run()
     assert backup.main() == 1
     assert calls == ["KeyError (see the logs for details)."]
+
+
+# ---------------------------------------------------------------- Netflix service database
+
+
+def test_targets_add_netflix_when_its_url_is_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("NETFLIX_DATABASE_URL", raising=False)
+    monkeypatch.delenv("BACKUP_PREFIX", raising=False)
+    assert [(t.name, t.url_env, t.prefix) for t in backup.targets()] == [
+        ("edgefront", "DATABASE_URL", "edgefront/")
+    ]
+    monkeypatch.setenv("NETFLIX_DATABASE_URL", "postgresql://u:p@netflix-db/railway")
+    assert [(t.name, t.prefix) for t in backup.targets()] == [
+        ("edgefront", "edgefront/"),
+        ("netflix", "netflix/"),
+    ]
+
+
+def test_one_database_failing_does_not_stop_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    done: list[str] = []
+    alerts: list[str] = []
+
+    def one(t: Any, bucket: str, keep: tuple[int, int]) -> None:
+        if t.name == "edgefront":
+            raise subprocess.CalledProcessError(1, ["pg_dump"], stderr="boom")
+        done.append(f"{t.prefix}|{bucket}|{keep}")
+
+    monkeypatch.setenv("BACKUP_S3_BUCKET", "b")
+    monkeypatch.setenv("NETFLIX_DATABASE_URL", "postgresql://u:p@netflix-db/railway")
+    monkeypatch.setattr(backup, "backup_one", one)
+    monkeypatch.setattr(backup, "alert_failure", lambda summary, post=None: alerts.append(summary))
+    assert backup.main() == 1
+    assert done == ["netflix/|b|(14, 8)"]  # same retention as EdgeFront's
+    assert alerts == ["edgefront: pg_dump exited with code 1."]
+
+
+def test_netflix_dump_keys(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    uploaded: list[str] = []
+
+    class S3:
+        def upload_file(self, src: str, bucket: str, key: str) -> None:
+            uploaded.append(key)
+
+        def copy_object(self, **kw: Any) -> None:
+            uploaded.append(kw["Key"])
+
+        def get_paginator(self, _name: str) -> Any:
+            class P:
+                def paginate(self, **kw: Any) -> list[dict[str, Any]]:
+                    return [{"Contents": []}]
+
+            return P()
+
+    def fake_run(argv: list[str], **kw: Any) -> None:
+        Path(argv[5].split("=", 1)[1]).write_bytes(b"dump")
+
+    monkeypatch.setenv("NETFLIX_DATABASE_URL", "postgresql://u:p@netflix-db/railway")
+    monkeypatch.setattr(backup, "s3_client", lambda: S3())
+    monkeypatch.setattr(backup.subprocess, "run", fake_run)
+    backup.backup_one(backup.Target("netflix", "NETFLIX_DATABASE_URL", "netflix/"), "b", (14, 8))
+    assert uploaded[0].startswith("netflix/daily/netflix-")
+    assert uploaded[0].endswith(".dump")

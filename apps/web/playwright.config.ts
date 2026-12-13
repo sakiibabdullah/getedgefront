@@ -26,6 +26,11 @@ export default defineConfig({
       url: "http://localhost:4466/health",
       reuseExistingServer: true,
     },
+    {
+      command: "node e2e/fake-netflix.mjs",
+      url: "http://localhost:4477/health",
+      reuseExistingServer: true,
+    },
   ],
   projects: [
     {

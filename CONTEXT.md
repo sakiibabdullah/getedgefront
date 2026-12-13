@@ -502,6 +502,8 @@ CSP_MODE=report-only                     # web: report-only | enforce
 HSTS_ENABLED=false                       # web: true once getedgefront.com serves HTTPS
 RATE_LIMIT_PER_MINUTE=120                # web: per-IP limit on /api/*
 BACKUP_S3_ENDPOINT / _BUCKET / _ACCESS_KEY_ID / _SECRET_ACCESS_KEY / _REGION, BACKUP_PREFIX  # backup service
+NETFLIX_DATABASE_URL, NETFLIX_BACKUP_PREFIX=netflix/  # backup service: the Netflix Top 10 app's database
+NETFLIX_API_URL, NETFLIX_INTERNAL_TOKEN  # web (server only): the Netflix Top 10 app (Other services)
 # v2 Phase 7 (accounts) — web unless noted; owner steps in infra/auth-setup.md
 DATABASE_URL (web too)                   # web reads/writes only schema `auth` (search_path=auth)
 BETTER_AUTH_SECRET=                      # 🔒 signs sessions + email links

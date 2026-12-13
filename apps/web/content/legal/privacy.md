@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective date:** December 2, 2026
+**Effective date:** December 13, 2026
 
 This policy explains how **EdgeFront**, a sole proprietorship based in Florida, USA ("EdgeFront", "we", "us"), collects, uses and shares personal information when you use getedgefront.com (the "Service").
 
@@ -67,6 +67,8 @@ We share personal information only with service providers who help us run the Se
 | Resend | Sends our transactional emails | Your email address and the email content |
 | Google | Sign-in with Google (if you choose it) | The sign-in exchange |
 | OpenFreeMap | Map tiles on the Premium map | Your IP address and browser info when your browser loads map tiles |
+
+**Other services.** The Netflix Top 10 data is collected by a separate EdgeFront service on our own servers. Your browser never connects to it, and we don't share any of your personal information with it or with Netflix.
 
 **Link (Stripe) uses your payment information as an independent controller under the [Stripe Privacy Policy](https://stripe.com/privacy).**
 

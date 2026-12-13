@@ -5,6 +5,7 @@ import { PastDueBanner } from "./billing/PastDueBanner";
 import { ProPill } from "./billing/ProPill";
 import { LockIcon } from "./LockIcon";
 import { MobileMenu } from "./MobileMenu";
+import { ServicesMenu } from "./ServicesMenu";
 
 export { LockIcon }; // kept for existing imports
 
@@ -36,7 +37,7 @@ export function Logo() {
 const navLink =
   "inline-flex min-h-10 items-center rounded-[8px] px-3 text-sm text-muted no-underline hover:text-ink";
 
-export type NavKey = "stations" | "map" | "watchlist" | "pricing" | "sources";
+export type NavKey = "stations" | "map" | "watchlist" | "services" | "pricing" | "sources";
 
 export function Header({ active }: { active?: NavKey }) {
   const cls = (k: string) => `${navLink} ${active === k ? "font-semibold text-ink" : ""}`;
@@ -69,6 +70,7 @@ export function Header({ active }: { active?: NavKey }) {
             Watchlist
             <ProPill freeOnly testId="watchlist-pill" />
           </Link>
+          <ServicesMenu active={active === "services"} />
           <Link
             href="/sources"
             className={cls("sources")}
