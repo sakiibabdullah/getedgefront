@@ -281,3 +281,18 @@ def test_nearby_no_events(loaded: Engine) -> None:
     body = client(loaded).get("/api/v1/internal/stations/KDFW/nearby", headers=H).json()
     assert body["events"] == []
     assert body["summary"]["precip"] == []
+
+
+def test_nearby_cache_sees_new_reports(
+    loaded: Engine, session_factory: sessionmaker[Session]
+) -> None:
+    """CI regression: one database URL, the same stations and minute, new data in between (as
+    when tests share a Postgres database). The 60 s cache must not answer with the old data."""
+    c = client(loaded)
+    first = c.get("/api/v1/internal/stations/KDFW/nearby", headers=H).json()
+    assert next(r for r in first["stations"] if r["station_id"] == "KDFW")["detail"] is None
+    with session_scope(session_factory) as s:
+        s.add(_metar("KDFW", NOW - timedelta(minutes=9), "31012KT 5SM -RA OVC009 15/02 A3001"))
+    again = c.get("/api/v1/internal/stations/KDFW/nearby", headers=H).json()
+    dfw = next(r for r in again["stations"] if r["station_id"] == "KDFW")
+    assert dfw["detail"]["weather"] == [{"code": "-RA", "text": "Light rain"}]

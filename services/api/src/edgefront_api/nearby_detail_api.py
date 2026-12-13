@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal, cast
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from edgefront_api import schemas as s
@@ -55,25 +55,29 @@ class Decoded:
     merged: list[Event]
 
 
-_cache: dict[tuple[str, tuple[str, ...], datetime], tuple[float, Decoded]] = {}
+_cache: dict[tuple[object, ...], tuple[float, Decoded]] = {}
 
 
 def decoded(session: Session, ids: Sequence[str], now: datetime) -> Decoded:
-    """Every station's decoded reports and events, cached 60 s (per database and station list)."""
-    bind = session.get_bind()
-    db = str(bind.engine.url)  # the database (a URL: object ids are reused between engines)
-    key = (db, tuple(sorted(ids)), now.replace(second=0, microsecond=0))
+    """Every station's decoded reports and events, cached 60 s. The key includes the newest
+    stored report id and the count for these stations, so a new or corrected report (or another
+    database's data at the same URL, as in CI) is never answered from the cache."""
+    since = now - REPORTS_BACK
+    window = (
+        MetarReport.station_id.in_(list(ids)),
+        MetarReport.observed_at >= since,
+        MetarReport.observed_at <= now,
+    )
+    newest, count = session.execute(
+        select(func.max(MetarReport.id), func.count(MetarReport.id)).where(*window)
+    ).one()
+    db = str(session.get_bind().engine.url)
+    key = (db, tuple(sorted(ids)), now.replace(second=0, microsecond=0), newest, count)
     hit = _cache.get(key)
     if hit and time.monotonic() - hit[0] < CACHE_S:
         return hit[1]
     rows = session.scalars(
-        select(MetarReport)
-        .where(
-            MetarReport.station_id.in_(list(ids)),
-            MetarReport.observed_at >= now - REPORTS_BACK,
-            MetarReport.observed_at <= now,
-        )
-        .order_by(MetarReport.observed_at, MetarReport.id)
+        select(MetarReport).where(*window).order_by(MetarReport.observed_at, MetarReport.id)
     ).all()
     by: dict[str, list[MetarReport]] = defaultdict(list)
     for r in rows:
