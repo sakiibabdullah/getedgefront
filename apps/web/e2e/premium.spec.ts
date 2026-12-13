@@ -585,6 +585,9 @@ test.describe("Nearby stations (v3 Phase 12, v4.1 detail)", () => {
       await expect(sec.getByTestId("nearby-tooltip")).toContainText(/KDFW \d+\.\d °F/);
     }
     const events = sec.getByTestId("nearby-events");
+    // more than 8 events (midday warming adds some): the rest are behind "Show all"
+    const all = events.getByRole("button", { name: /^Show all/ });
+    if (await all.count()) await all.click();
     for (const t of ["Light rain began", "Gusts above 20 kt started", "Peak gust 30 kt from 200°", "Clouds lowered to BKN 800 ft"]) await expect(events).toContainText(t);
     await expect(events).toContainText(/Pressure falling, −\d\.\d hPa in 3 h/);
     await expect(events).not.toContainText(/approaching|will |expect/i);
@@ -1821,5 +1824,157 @@ test.describe("history tab (v4 Part C)", () => {
     await expect(page.getByTestId("tile-five-high")).toContainText("5-minute readings are kept 7 days; this day is older.");
     await expect(page.getByTestId("history-forecasts")).toContainText("No archived forecast for this day.");
     await axe(page, "history premium");
+  }); // prettier-ignore
+});
+
+// ---------------------------------------------------------------- Other services · Netflix Top 10
+
+const NF = "/api/premium/services/netflix";
+const etDay = (back: number) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(
+    new Date(Date.now() - back * 86_400_000),
+  );
+const NF_ROUTES = [
+  `${NF}/day`,
+  `${NF}/day?date=${etDay(1)}`,
+  `${NF}/days`,
+  `${NF}/title/101`,
+  `${NF}/week`,
+];
+/** Never in any output: the internal address, the token, the fake's address. */
+const NF_SECRETS = [
+  "railway.internal",
+  "ci-only-netflix-token",
+  "localhost:4477",
+  "NETFLIX_INTERNAL_TOKEN",
+  "NETFLIX_API_URL",
+];
+
+test.describe("Other services · Netflix Top 10", () => {
+  for (const state of ["signed-out", "free"] as const) {
+    test(`${state}: the menu links to /pricing, the page is locked, no titles or ranks anywhere, 403`, async ({ page, request }, info) => {
+      if (state === "free") await userIn(page, info, "free");
+      const api = state === "free" ? page.request : request;
+      const urls = recordRequests(page);
+      await page.goto("/");
+      if (isPhone(page)) {
+        await page.getByRole("button", { name: "Menu", exact: true }).click();
+        const sec = page.getByTestId("mobile-services");
+        await expect(sec).toContainText("Other services");
+        await expect(sec.getByRole("link", { name: /Netflix Top 10 · US daily/ })).toHaveAttribute("href", "/pricing");
+      } else {
+        const btn = page.getByTestId("services-button");
+        await expect(btn).toHaveAttribute("aria-haspopup", "true");
+        await expect(btn.getByTestId("services-pill")).toHaveAttribute("data-state", "locked");
+        await btn.focus();
+        await page.keyboard.press("ArrowDown");
+        await expect(btn).toHaveAttribute("aria-expanded", "true");
+        const item = page.getByTestId("service-netflix-top10");
+        await expect(item).toBeFocused();
+        await expect(item).toHaveAttribute("href", "/pricing");
+        await expect(page.getByTestId("services-menu")).toContainText("More services coming");
+        await page.keyboard.press("Escape");
+        await expect(btn).toHaveAttribute("aria-expanded", "false");
+        await expect(btn).toBeFocused();
+      }
+      await page.goto("/services/netflix-top10");
+      await expect(page).toHaveTitle("Netflix Top 10 · US daily | EdgeFront");
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      await expect(page.getByRole("heading", { level: 1, name: "Netflix Top 10 · US daily" })).toBeVisible();
+      await expect(page.getByTestId("netflix-locked")).toContainText("Daily Netflix Top 10 tracking");
+      await expect(page.getByTestId("netflix-picker").getByRole("button", { name: "Previous day" })).toBeDisabled();
+      await expect(page.getByTestId("netflix-disclaimer")).toHaveText(/^EdgeFront is not affiliated with, endorsed or sponsored by Netflix\./);
+      expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
+      for (const r of NF_ROUTES) {
+        const res = await api.get(r);
+        expect(res.status(), r).toBe(403);
+        expect(res.headers()["cache-control"]).toContain("private, no-store");
+      }
+      for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
+        const html = await (await api.get("/services/netflix-top10", { headers })).text();
+        for (const m of ["E2E Show", "E2E Film", "netflix-row", "days_at_1", ...NF_SECRETS]) expect(html, m).not.toContain(m);
+      }
+      await axe(page, `netflix ${state}`);
+    }); // prettier-ignore
+  }
+
+  test("Premium: the menu, tiles, both lists, a title opened, failed and partial days, the week, no secrets", async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await userIn(page, info, "trialing");
+    const offsite: string[] = [];
+    page.on("request", (r) => {
+      if (!r.url().startsWith("http://localhost:3000")) offsite.push(r.url());
+    });
+    await page.goto("/");
+    if (isPhone(page)) {
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
+      await page.getByTestId("mobile-services").getByRole("link", { name: /Netflix Top 10/ }).click();
+    } else {
+      await page.getByTestId("services-button").click();
+      await expect(page.getByTestId("services-pill")).toHaveCount(0); // Premium: no lock
+      await page.getByTestId("service-netflix-top10").click();
+    }
+    await expect(page).toHaveURL(/\/services\/netflix-top10$/);
+    const tiles = page.getByTestId("netflix-tiles");
+    await expect(tiles.getByTestId("tile-captured")).toContainText(/\d{1,2}:\d{2} [AP]M ET/);
+    await expect(tiles.getByTestId("tile-tv1")).toContainText(/E2E Show \d+/);
+    await expect(tiles.getByTestId("tile-tv1")).toContainText(/\d+(st|nd|rd|th) day at #1/);
+    await expect(tiles.getByTestId("tile-movie1")).toContainText(/E2E Film \d+/);
+    await expect(tiles.getByTestId("tile-official")).toContainText(/Tuesday, \w+ \d+/);
+    await expect(tiles.getByTestId("tile-official")).toContainText(/\d days? · covers Mon \w+ \d+ – Sun \w+ \d+/);
+    const tv = page.getByTestId("netflix-tv");
+    await expect(tv.getByTestId("netflix-row")).toHaveCount(10);
+    await expect(page.getByTestId("netflix-movie").getByTestId("netflix-row")).toHaveCount(10);
+    for (const t of await tv.getByTestId("netflix-row").allInnerTexts()) expect(t).toMatch(/(NEW|=|▲\d+|▼\d+|—)/);
+    // open one title, then another: one open at a time
+    const first = tv.getByTestId("netflix-row").first().getByRole("button");
+    await first.click();
+    await expect(first).toHaveAttribute("aria-expanded", "true");
+    await expect(tv.getByTestId("netflix-title-summary").first()).toHaveText(/^Best rank #\d+ · \d+ days? in the Top 10 · \d+ days? at #1 · first seen \w+ \d+$/);
+    await expect(tv.getByTestId("netflix-title-detail").locator("svg[role=img]")).toHaveAttribute("aria-label", /Daily rank of E2E Show \d+, last 7 saved days: .*not in the Top 10/);
+    const second = tv.getByTestId("netflix-row").nth(1).getByRole("button");
+    await second.click();
+    await expect(first).toHaveAttribute("aria-expanded", "false");
+    await expect(second).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("netflix-week")).toContainText(/(\d of \d days at #1|0 days at #1)/);
+    await expect(page.getByTestId("netflix-week")).toContainText(/avg rank \d\.\d/);
+    await expect(page.getByTestId("netflix-legend")).toContainText("A missed capture day shows \"Not captured\", never a guess.");
+    // a failed day and a partial day
+    await page.goto(`/services/netflix-top10?date=${etDay(3)}`);
+    await expect(page.getByTestId("tile-captured")).toContainText("Not captured");
+    await expect(page.getByTestId("netflix-tv")).toContainText("Not captured on this day.");
+    await page.goto(`/services/netflix-top10?date=${etDay(5)}`);
+    await expect(page.getByTestId("netflix-tv").getByTestId("netflix-row")).toHaveCount(10);
+    await expect(page.getByTestId("netflix-movie")).toContainText("Not captured.");
+    await expect(page.getByTestId("tile-captured")).toContainText("status partial");
+    // nothing secret in HTML, RSC or any Premium response; the browser only talks to us
+    for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
+      const html = await (await page.request.get("/services/netflix-top10", { headers })).text();
+      for (const m of NF_SECRETS) expect(html, m).not.toContain(m);
+    }
+    for (const r of NF_ROUTES) {
+      const res = await page.request.get(r);
+      expect(res.status(), r).toBe(200);
+      expect(res.headers()["cache-control"]).toContain("private, no-store");
+      const text = await res.text();
+      for (const m of [...NF_SECRETS, "http://", "https://", ".jpg", ".png", "image"]) expect(text, `${r} ${m}`).not.toContain(m);
+    }
+    for (const bad of [`${NF}/day?date=2026-02-30`, `${NF}/day?date=2099-01-01`, `${NF}/title/0`, `${NF}/title/abc`, `${NF}/week?date=x`]) {
+      expect((await page.request.get(bad)).status(), bad).toBe(400);
+    }
+    expect(offsite.filter((u) => !u.startsWith("data:"))).toEqual([]);
+    await axe(page, "netflix premium");
+  }); // prettier-ignore
+
+  test("Premium: netflix-web down → temporarily unavailable with the last capture, no crash", async ({ page }, info) => {
+    await userIn(page, info, "trialing");
+    await page.request.get("http://localhost:4477/__down?on=1");
+    try {
+      await page.goto(`/services/netflix-top10?date=${etDay(9)}`); // a day no other test loads
+      await expect(page.getByTestId("netflix-unavailable")).toHaveText(/^Netflix data is temporarily unavailable\. Last successful capture: \w{3}, \w{3} \d+, \d{1,2}:\d{2} [AP]M ET\.$/);
+      await expect(page.getByTestId("netflix-disclaimer")).toBeVisible();
+    } finally {
+      await page.request.get("http://localhost:4477/__down?on=0");
+    }
   }); // prettier-ignore
 });

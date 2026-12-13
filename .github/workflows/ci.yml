@@ -120,6 +120,9 @@ jobs:
       INTERNAL_API_TOKEN: ci-only-internal-token-not-used-anywhere-else
       # v3 Phase 17: worker → web renewal notices (a CI-only placeholder).
       CRON_SECRET: ci-only-cron-secret-not-used-anywhere-else-0123
+      # Other services: web → the fake netflix-web (e2e/fake-netflix.mjs); CI-only placeholders.
+      NETFLIX_API_URL: http://localhost:4477
+      NETFLIX_INTERNAL_TOKEN: ci-only-netflix-token-not-used-anywhere-else
       ALLOW_LEGAL_PLACEHOLDERS: "1" # tests only; the legal and docker jobs enforce the check
     steps:
       - uses: actions/checkout@v4

@@ -19,6 +19,10 @@ Environment (all secrets except the prefix/region):
   BACKUP_S3_REGION             the bucket's region (us-east-1); "auto" for R2 (default auto: on
                                AWS the region is then read from the endpoint)
   BACKUP_PREFIX                default "edgefront/"
+  NETFLIX_DATABASE_URL         optional: the Netflix Top 10 service's database (Railway reference
+                               ${{netflix-db.DATABASE_URL}}); backed up the same way, same
+                               schedule and retention, under NETFLIX_BACKUP_PREFIX
+  NETFLIX_BACKUP_PREFIX        default "netflix/"
   BACKUP_KEEP_DAILY / BACKUP_KEEP_WEEKLY   default 14 / 8
   RESEND_API_KEY, ALERT_EMAIL, EMAIL_FROM  Phase 11: a failed run emails the operator (optional)
 """
@@ -36,7 +40,7 @@ import time
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 
 def log(msg: str, level: str = "INFO", **extra: object) -> None:
@@ -94,9 +98,10 @@ def alert_failure(summary: str, post: Any = None) -> bool:
         return False
     body = json.dumps({
         "from": sender, "to": [to], "subject": "[EdgeFront alert] Nightly database backup failed",
-        "text": f"The nightly backup did not complete: {summary}\n\nNothing new was stored in the "
-                f"bucket tonight; older backups are untouched. Check Railway → backup → the latest "
-                f"run's logs, then run it again (Run now).\n\nSent by the EdgeFront backup job.",
+        "text": f"The nightly backup did not complete: {summary}\n\nNothing new was stored tonight "
+                f"for the database(s) named above; older backups are untouched. Check Railway → "
+                f"backup → the latest run's logs, then run it again (Run now).\n\nSent by the "
+                f"EdgeFront backup job.",
     }).encode()  # fmt: skip
     req = urllib.request.Request(
         "https://api.resend.com/emails", data=body, method="POST",
@@ -113,53 +118,87 @@ def alert_failure(summary: str, post: Any = None) -> bool:
     return ok
 
 
+class Target(NamedTuple):
+    name: str  # file stem and log label: "edgefront", "netflix"
+    url_env: str
+    prefix: str
+
+
+def targets() -> list[Target]:
+    """EdgeFront's database always; the Netflix service's once NETFLIX_DATABASE_URL is set."""
+    out = [Target("edgefront", "DATABASE_URL", os.environ.get("BACKUP_PREFIX", "edgefront/"))]
+    if os.environ.get("NETFLIX_DATABASE_URL"):
+        out.append(
+            Target("netflix", "NETFLIX_DATABASE_URL",
+                   os.environ.get("NETFLIX_BACKUP_PREFIX", "netflix/"))
+        )  # fmt: skip
+    return out
+
+
 def main() -> int:
     try:
-        return run()
-    except subprocess.CalledProcessError as e:
-        log("pg_dump failed", level="ERROR", returncode=e.returncode, stderr=e.stderr[-2000:])
-        alert_failure(f"pg_dump exited with code {e.returncode}.")
+        failed = run()
     except Exception as e:
         log("backup failed", level="ERROR", error=f"{type(e).__name__}: {e}")
         alert_failure(f"{type(e).__name__} (see the logs for details).")
-    return 1
+        return 1
+    if failed:
+        alert_failure(" ".join(failed))
+        return 1
+    return 0
 
 
-def run() -> int:
+def run() -> list[str]:
+    """Back up every target; one failing doesn't stop the others. Returns the failures."""
+    t0 = time.monotonic()
+    bucket = os.environ["BACKUP_S3_BUCKET"]
+    keep = (int(os.environ.get("BACKUP_KEEP_DAILY", "14")),
+            int(os.environ.get("BACKUP_KEEP_WEEKLY", "8")))  # fmt: skip
+    failed: list[str] = []
+    for t in targets():
+        try:
+            backup_one(t, bucket, keep)
+        except subprocess.CalledProcessError as e:
+            log("pg_dump failed", level="ERROR", database=t.name, returncode=e.returncode,
+                stderr=(e.stderr or "")[-2000:])  # fmt: skip
+            failed.append(f"{t.name}: pg_dump exited with code {e.returncode}.")
+        except Exception as e:
+            log("backup failed", level="ERROR", database=t.name, error=f"{type(e).__name__}: {e}")
+            failed.append(f"{t.name}: {type(e).__name__} (see the logs for details).")
+    log("backup run complete", seconds=round(time.monotonic() - t0, 1), failed=len(failed))
+    return failed
+
+
+def backup_one(t: Target, bucket: str, keep: tuple[int, int]) -> None:
     t0 = time.monotonic()
     now = datetime.now(UTC)
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
-    prefix = os.environ.get("BACKUP_PREFIX", "edgefront/")
-    bucket = os.environ["BACKUP_S3_BUCKET"]
-    keep_daily = int(os.environ.get("BACKUP_KEEP_DAILY", "14"))
-    keep_weekly = int(os.environ.get("BACKUP_KEEP_WEEKLY", "8"))
     with tempfile.TemporaryDirectory() as d:
-        dump = Path(d) / f"edgefront-{stamp}.dump"
-        t = time.monotonic()
+        dump = Path(d) / f"{t.name}-{stamp}.dump"
+        t1 = time.monotonic()
         pg_dump = shutil.which("pg_dump") or "/usr/bin/pg_dump"
         subprocess.run(  # noqa: S603 - fixed argv, no shell
             [pg_dump, "--format=custom", "--compress=9", "--no-owner", "--no-privileges",
-             f"--file={dump}", f"--dbname={pg_url(os.environ['DATABASE_URL'])}"],
+             f"--file={dump}", f"--dbname={pg_url(os.environ[t.url_env])}"],
             check=True, capture_output=True, text=True,
         )  # fmt: skip
         size = dump.stat().st_size
-        log("pg_dump done", bytes=size, seconds=round(time.monotonic() - t, 1))
+        log("pg_dump done", database=t.name, bytes=size, seconds=round(time.monotonic() - t1, 1))
         s3 = s3_client()
-        t = time.monotonic()
-        daily_key = f"{prefix}daily/edgefront-{stamp}.dump"
+        t1 = time.monotonic()
+        daily_key = f"{t.prefix}daily/{t.name}-{stamp}.dump"
         s3.upload_file(str(dump), bucket, daily_key)
         uploaded = [daily_key]
         if now.weekday() == 6:  # Sunday (UTC)
-            weekly_key = f"{prefix}weekly/edgefront-{stamp}.dump"
+            weekly_key = f"{t.prefix}weekly/{t.name}-{stamp}.dump"
             s3.copy_object(Bucket=bucket, Key=weekly_key,
                            CopySource={"Bucket": bucket, "Key": daily_key})  # fmt: skip
             uploaded.append(weekly_key)
-        log("uploaded", keys=uploaded, seconds=round(time.monotonic() - t, 1))
-        gone = prune(s3, bucket, f"{prefix}daily/", keep_daily)
-        gone += prune(s3, bucket, f"{prefix}weekly/", keep_weekly)
-        log("pruned", deleted=gone)
-    log("backup complete", seconds=round(time.monotonic() - t0, 1), bytes=size)
-    return 0
+        log("uploaded", database=t.name, keys=uploaded, seconds=round(time.monotonic() - t1, 1))
+        gone = prune(s3, bucket, f"{t.prefix}daily/", keep[0])
+        gone += prune(s3, bucket, f"{t.prefix}weekly/", keep[1])
+        log("pruned", database=t.name, deleted=gone)
+    log("backup complete", database=t.name, seconds=round(time.monotonic() - t0, 1), bytes=size)
 
 
 if __name__ == "__main__":

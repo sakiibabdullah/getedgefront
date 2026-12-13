@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { authClient, reloadTo } from "@/lib/auth/client";
+import { usePremiumTier } from "@/lib/premium/client";
+import { SERVICES, serviceHref } from "@/lib/services";
 
 import { ProPill } from "./billing/ProPill";
 
-type Active = "stations" | "map" | "watchlist" | "pricing" | "sources" | undefined;
+type Active = "stations" | "map" | "watchlist" | "services" | "pricing" | "sources" | undefined;
 
 const item =
   "flex min-h-12 items-center gap-2 rounded-[8px] px-3 text-base text-ink no-underline hover:bg-[#F2F4F1] hover:text-ink";
@@ -20,6 +22,7 @@ const item =
 export function MobileMenu({ active }: { active: Active }) {
   const [open, setOpen] = useState(false);
   const { data, isPending } = authClient.useSession();
+  const { premium } = usePremiumTier();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -100,6 +103,27 @@ export function MobileMenu({ active }: { active: Active }) {
             Watchlist
             <ProPill freeOnly testId="watchlist-pill" />
           </Link>
+          <div
+            className="mt-1 mb-1 flex flex-col gap-0.5 border-y border-hairline py-1.5"
+            data-testid="mobile-services"
+          >
+            <span className="px-3 text-[11px] font-semibold tracking-[.06em] text-muted-2 uppercase">
+              Other services
+            </span>
+            {SERVICES.map((s) => (
+              <Link
+                key={s.slug}
+                href={serviceHref(s, premium)}
+                className={item}
+                onClick={close}
+                aria-current={current("services")}
+              >
+                {s.name}
+                {s.premium ? <ProPill freeOnly testId="mobile-services-pill" /> : null}
+              </Link>
+            ))}
+            <span className="px-3 py-1 text-[12px] text-muted-2">More services coming</span>
+          </div>
           <Link href="/sources" className={item} aria-current={current("sources")} onClick={close}>
             Sources
           </Link>

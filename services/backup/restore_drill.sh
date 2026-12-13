@@ -14,6 +14,26 @@ t=$(date +%s)
 pg_restore --no-owner --no-privileges --exit-on-error --jobs=2 --dbname="$RESTORE_URL" "$DUMP"
 echo "pg_restore: $(( $(date +%s) - t )) s"
 
+if [ "${DRILL_DB:-edgefront}" = "netflix" ]; then
+  # The Netflix Top 10 service's database: every table's rows, then the three the owner compares
+  # with production (Railway → netflix-db → Data: SELECT count(*) FROM charts / titles / runs).
+  echo "== rows per table"
+  psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -At <<'SQL'
+SELECT format('SELECT %L || '' '' || count(*) FROM %I.%I', schemaname || '.' || tablename, schemaname, tablename)
+FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY schemaname, tablename
+\gexec
+SQL
+  echo "== the owner's checks"
+  psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -At <<'SQL'
+SELECT 'charts ' || count(*) FROM charts;
+SELECT 'titles ' || count(*) FROM titles;
+SELECT 'runs ' || count(*) FROM runs;
+SELECT 'db_size ' || pg_size_pretty(pg_database_size(current_database()));
+SQL
+  echo "total: $(( $(date +%s) - t0 )) s"
+  exit 0
+fi
+
 echo "== alembic version (must equal production's)"
 psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -At -c "SELECT version_num FROM alembic_version"
 

@@ -180,6 +180,8 @@ default OpenFreeMap Positron; built in, so a change needs a redeploy).
 | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | a key limited to that bucket | 🔒 |
 | `BACKUP_S3_REGION` | `auto` (R2) or the B2 region | |
 | `BACKUP_PREFIX` | `edgefront/` | |
+| `NETFLIX_DATABASE_URL` | `${{netflix-db.DATABASE_URL}}`: also back up the Netflix Top 10 service's database (same schedule, retention and bucket) | 🔒 |
+| `NETFLIX_BACKUP_PREFIX` | `netflix/` (default) | |
 
 Nothing secret is ever built into the browser bundle: CI runs `apps/web/scripts/check-bundle.mjs`
 after the build (fails on secret names, DB URLs, `railway.internal` or e-mail addresses).

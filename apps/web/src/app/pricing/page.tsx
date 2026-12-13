@@ -27,6 +27,7 @@ const ROWS: [string, string, string][] = [
   ],
   [`Continuous 5-minute ASOS data`, "—", `${COVERAGE.inFeed} of ${COVERAGE.total} stations`],
   ["Live station map", "—", "yes"],
+  ["Other services: daily Netflix US Top 10 tracker", "—", "yes"],
   ["More data sources", "—", "Later"],
 ];
 
