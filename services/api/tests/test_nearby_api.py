@@ -172,3 +172,112 @@ def test_watchlist_cards_in_order_from_the_station_services(loaded: Engine) -> N
     assert dal["updated_at"].startswith("2026-12-04T19:53")
     assert dal["change_30"] is None
     assert NOW.isoformat()[:13] in body["generated_at"]
+
+
+# ---------------------------------------------------------------- v4.1: Nearby detail
+
+
+def _metar(sid: str, at: datetime, body: str, rmk: str = "", kind: str = "METAR") -> MetarReport:
+    raw = f"{kind} {sid} {at:%d%H%M}Z {body}" + (f" RMK AO2 {rmk}" if rmk else "")
+    return MetarReport(
+        station_id=sid, report_type=kind, observed_at=at, raw_text=raw, raw_hash=raw[:64],
+        source="t", fetched_at=at,
+    )  # fmt: skip
+
+
+@pytest.fixture
+def detailed(loaded: Engine, session_factory: sessionmaker[Session]) -> Engine:
+    def t(h: int, m: int) -> datetime:
+        return datetime(2026, 12, 4, h, m, tzinfo=UTC)
+
+    with session_scope(session_factory) as s:
+        s.add_all([
+            _metar("KDAL", t(16, 53), "33010KT 10SM CLR 16/01 A3005"),
+            _metar("KDAL", t(17, 53), "33010KT 10SM CLR 16/01 A3003"),
+            _metar("KDAL", t(18, 53), "33012G24KT 10SM CLR 16/01 A3002"),
+            _metar("KDAL", t(19, 12), "33012G24KT 8SM -RA CLR 16/01 A3001", kind="SPECI"),
+            _metar("KDFW", t(17, 53), "31010KT 10SM CLR 15/02 A3001", "SLP165"),
+            _metar("KDFW", t(18, 57), "31012G24KT 10SM CLR 15/02 A3001", "SLP165", kind="SPECI"),
+            _metar("KDFW", t(19, 53), "31012G24KT 5SM -RA BR OVC009 15/02 A3001",
+                   "PK WND 31030/1940 SLP163 P0003 T01500022 56014"),
+        ])  # fmt: skip
+    return loaded
+
+
+def test_nearby_detail_fields(detailed: Engine) -> None:
+    body = client(detailed).get("/api/v1/internal/stations/KDFW/nearby", headers=H).json()
+    rows = {r["station_id"]: r for r in body["stations"]}
+    d = rows["KDFW"]["detail"]
+    assert d["report_type"] == "METAR"
+    assert d["raw"].startswith("METAR KDFW 041953Z 31012G24KT")
+    assert d["temp"]["precision"] == "tenths_c"
+    assert d["temp"]["f_rounded"] == 59
+    assert (d["dewpt_f"], d["dewpt_precision"], d["rh"]) == (36, "tenths", 42)
+    assert (d["wind_dir_deg"], d["wind_kt"], d["gust_kt"], d["wind_variable"]) == (
+        310,
+        12,
+        24,
+        False,
+    )
+    assert d["peak_wind"] == {"dir_deg": 310, "kt": 30, "at": "2026-12-04T19:40:00Z"}
+    assert d["vis_mi"] == 5.0
+    assert d["weather"] == [{"code": "-RA", "text": "Light rain"}, {"code": "BR", "text": "Mist"}]
+    assert d["clouds"] == {"cover": "OVC", "base_ft": 900, "kind": "ceiling"}
+    assert (d["pressure_hpa"], d["pressure_source"]) == (1016.3, "slp")
+    assert d["pressure_change_3h"] == {"hpa": -1.4, "source": "5appp", "since": None}
+    assert (d["precip_1h_in"], d["precip_1h_trace"]) == (0.03, False)
+    dal = rows["KDAL"]
+    assert dal["detail"]["report_type"] == "METAR"  # the 19:53 METAR from the base fixture
+    assert dal["detail"]["pressure_change_3h"]["source"] == "reports"
+    assert dal["detail"]["pressure_change_3h"]["hpa"] == pytest.approx(-1.3)  # 1016.3 - 1017.6 hPa
+    assert dal["detail"]["pressure_source"] == "altimeter"
+    assert dal["vs_settlement"] == 2  # 61 vs 59
+    assert rows["KDFW"]["vs_settlement"] is None
+    assert rows["KDTO"]["detail"] is None  # 5-minute data only: no METAR to decode
+
+
+def test_nearby_events_merged_and_per_station(detailed: Engine) -> None:
+    body = client(detailed).get("/api/v1/internal/stations/KDFW/nearby", headers=H).json()
+    ev = [(e["at"][11:16], e["station_ids"], e["text"]) for e in body["events"]]
+    assert ("18:53", ["KDAL", "KDFW"], "Gusts above 20 kt started") in ev  # 4 min apart: merged
+    assert ("19:12", ["KDAL"], "Light rain began") in ev
+    assert ("19:53", ["KDAL"], "Rain stopped") in ev
+    assert ("19:53", ["KDAL"], "Pressure falling, −1.3 hPa in 3 h") in ev  # noqa: RUF001
+    assert ("19:53", ["KDFW"], "Light rain began") in ev
+    assert ("19:53", ["KDFW"], "Clouds lowered to OVC 900 ft") in ev
+    assert ("19:40", ["KDFW"], "Peak gust 30 kt from 310°") in ev
+    assert [e["at"] for e in body["events"]] == sorted(
+        (e["at"] for e in body["events"]), reverse=True
+    )
+    own = [
+        e["text"] for e in next(r for r in body["stations"] if r["station_id"] == "KDAL")["events"]
+    ]
+    assert "Gusts above 20 kt started" in own
+    dfw = next(r for r in body["stations"] if r["station_id"] == "KDFW")["events"]
+    assert [e["at"] for e in dfw] == sorted((e["at"] for e in dfw), reverse=True)
+    assert any(e["text"].startswith("Peak gust") for e in dfw)  # 19:40, between 19:53 and 18:57
+
+
+def test_nearby_summary_and_series(detailed: Engine) -> None:
+    body = client(detailed).get("/api/v1/internal/stations/KDFW/nearby", headers=H).json()
+    sm = body["summary"]
+    assert (sm["range_lo"], sm["range_hi"], sm["range_count"]) == (59, 61, 3)
+    assert set(sm["warmest"]) == {"KDTO", "KDAL"}
+    assert (sm["warmest_f"], sm["warmest_vs_settlement"]) == (61, 2)
+    assert sm["upwind"] == ["KDTO"]
+    assert sm["upwind_basis"] == "wind"
+    assert sm["precip"] == [
+        {"station_id": "KDFW", "text": "Light rain", "since": "2026-12-04T19:53:00Z"}
+    ]
+    series = {x["station_id"]: x for x in body["series"]}
+    assert series["KDFW"]["source"] == "hfmetar"
+    assert len(series["KDFW"]["points"]) == 13
+    assert series["KDAL"]["source"] == "metar"
+    assert [p["t"][11:16] for p in series["KDAL"]["points"]] == ["19:53"]  # METARs with a temp only
+    assert all(series[k]["points"] == [] for k in series if k not in ("KDFW", "KDAL", "KDTO"))
+
+
+def test_nearby_no_events(loaded: Engine) -> None:
+    body = client(loaded).get("/api/v1/internal/stations/KDFW/nearby", headers=H).json()
+    assert body["events"] == []
+    assert body["summary"]["precip"] == []

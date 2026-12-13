@@ -5,6 +5,7 @@ import type { HfReading, HfSeriesResponse } from "@/lib/premium/types";
 import { cToFExact, fmtFExact, fmtPossible } from "@/lib/temp";
 import { formatLocalTime, formatZulu } from "@/lib/time";
 import type { ObservedResponse } from "@/lib/types";
+import { formatWind } from "@/lib/units";
 
 /** A line is never drawn across more than two missed readings' worth of time. */
 export const HF_CADENCE_MIN = 5;
@@ -128,7 +129,7 @@ export function hfTooltip(x: HfPoint, tz: string): string[] {
     rows.push(x.temp_c !== null ? `Temp ${x.temp_c} °C (not on the expected grid)` : "Temp —");
   }
   rows.push(`Dew pt ${x.dewF !== null ? `${x.dewF.toFixed(1)} °F unrounded` : "—"}`);
-  rows.push(`Wind ${x.wind_kt === null ? "—" : `${x.wind_dir_deg ?? "—"}° ${x.wind_kt} kt${x.gust_kt ? ` G${x.gust_kt}` : ""}`}`); // prettier-ignore
+  rows.push(`Wind ${formatWind({ dir: x.wind_dir_deg, kt: x.wind_kt, gust: x.gust_kt })}`);
   if (x.qc_temp && x.qc_temp !== "V") {
     rows.push(`QC ${x.qc_temp}${x.qc_failed ? " · left out of the high/low" : ""}`);
   }

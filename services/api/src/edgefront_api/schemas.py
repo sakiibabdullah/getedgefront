@@ -365,6 +365,103 @@ class NearbyExtremeOut(BaseModel):
     source: NearbySource
 
 
+class NearbyPeakWindOut(BaseModel):
+    dir_deg: int
+    kt: int
+    at: datetime | None = Field(description="UTC time of the peak (RMK PK WND)")
+
+
+class NearbyWeatherOut(BaseModel):
+    code: str = Field(description='As reported, e.g. "-RA"')
+    text: str = Field(description='In words, e.g. "Light rain"')
+
+
+class NearbyCloudOut(BaseModel):
+    cover: str
+    base_ft: int | None
+    kind: Literal["ceiling", "lowest"] = Field(
+        description="ceiling = the lowest BKN/OVC/VV layer; lowest = no ceiling, the lowest layer"
+    )
+
+
+class NearbyPressureChangeOut(BaseModel):
+    hpa: float = Field(description="Signed change over 3 hours")
+    source: Literal["reports", "5appp"] = Field(
+        description="reports = vs the report ~3 h earlier (+-15 min); 5appp = the RMK group"
+    )
+    since: datetime | None
+
+
+class NearbyMetarDetailOut(BaseModel):
+    """The station's latest METAR/SPECI, decoded (v4.1 Nearby detail)."""
+
+    observed_at: datetime
+    report_type: Literal["METAR", "SPECI"]
+    raw: str
+    temp: TempValueOut | None = Field(description="T group if reported, else the whole °C body")
+    dewpt_f: int | None = Field(description="Whole °F, NWS rounding")
+    dewpt_f_exact: float | None
+    dewpt_precision: Literal["tenths", "whole"] | None
+    rh: int | None = Field(description="Relative humidity, %, Magnus formula from temp/dew point")
+    wind_dir_deg: int | None = Field(description="None: calm, variable or missing")
+    wind_kt: int | None
+    gust_kt: int | None
+    wind_variable: bool
+    wind_var_from: int | None
+    wind_var_to: int | None
+    peak_wind: NearbyPeakWindOut | None
+    vis_mi: float | None
+    weather: list[NearbyWeatherOut]
+    sky: list[SkyLayerOut]
+    clouds: NearbyCloudOut | None
+    pressure_hpa: float | None
+    pressure_source: Literal["slp", "altimeter"] | None = Field(
+        description="slp = the SLP group; altimeter = the altimeter setting converted to hPa"
+    )
+    pressure_change_3h: NearbyPressureChangeOut | None
+    precip_1h_in: float | None = Field(description="RMK P group; None = not reported")
+    precip_1h_trace: bool
+
+
+class NearbyEventOut(BaseModel):
+    at: datetime
+    station_ids: list[str]
+    kind: Literal["precip", "wind", "temp", "pressure", "sky"]
+    text: str = Field(description="What a report showed, e.g. 'Light rain began'. Facts only")
+    report_type: Literal["METAR", "SPECI"]
+
+
+class NearbySeriesPointOut(BaseModel):
+    t: datetime
+    f: float = Field(description="Exact °F (B9 f_exact)")
+
+
+class NearbySeriesOut(BaseModel):
+    station_id: str
+    source: Literal["hfmetar", "metar"] = Field(
+        description="hfmetar = 5-minute readings; metar = METAR/SPECI only (no 5-minute data)"
+    )
+    points: list[NearbySeriesPointOut]
+
+
+class NearbyPrecipNowOut(BaseModel):
+    station_id: str
+    text: str
+    since: datetime | None = Field(description="First report of the current run; None = earlier")
+
+
+class NearbySummaryOut(BaseModel):
+    range_lo: int | None
+    range_hi: int | None
+    range_count: int = Field(description="Stations with a reading in the last 75 minutes")
+    warmest: list[str]
+    warmest_f: int | None
+    warmest_vs_settlement: int | None
+    upwind: list[str]
+    upwind_basis: Literal["wind", "calm", "variable", "missing"]
+    precip: list[NearbyPrecipNowOut]
+
+
 class NearbyStationOut(BaseModel):
     station_id: str
     name: str
@@ -381,6 +478,12 @@ class NearbyStationOut(BaseModel):
     high_so_far: NearbyExtremeOut | None
     low_so_far: NearbyExtremeOut | None
     no_recent_reading: bool = Field(description="No reading in the last 75 minutes")
+    # v4.1 Nearby detail (the tab only; None on the map and the watchlist)
+    vs_settlement: int | None = Field(
+        None, description="This station's reading minus the settlement station's, whole °F"
+    )
+    detail: NearbyMetarDetailOut | None = None
+    events: list[NearbyEventOut] = Field(default_factory=list, description="Last 3 hours")
 
 
 class NearbyOrderOut(BaseModel):
@@ -404,6 +507,12 @@ class NearbyResponse(BaseModel):
         description="The settlement station first, then neighbours upwind first, then by distance"
     )
     notice: NearbyNoticeOut | None
+    # v4.1 Nearby detail
+    summary: NearbySummaryOut | None = None
+    series: list[NearbySeriesOut] = Field(default_factory=list, description="Last 6 hours")
+    events: list[NearbyEventOut] = Field(
+        default_factory=list, description="All stations, merged, newest first (last 3 hours)"
+    )
 
 
 class MapNearbyOut(BaseModel):

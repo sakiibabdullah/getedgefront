@@ -438,6 +438,7 @@ def _seasonal_history(s: Session, sid: str, today: date, now: datetime) -> int:
 
 
 NOTICE_STATION, SILENT_NEIGHBOUR = "KDTO", "KADS"
+METAR_NEIGHBOUR = "KGPM"  # v4.1: METAR/SPECI for the Nearby detail and its "What changed" events
 
 
 def seed_nearby_e2e(factory: sessionmaker[Session], end: datetime, now: datetime) -> int:
@@ -499,7 +500,50 @@ def seed_nearby_e2e(factory: sessionmaker[Session], end: datetime, now: datetime
             s, rows, source_file=f"e2e.nearby.{end:%Y%m%d_%H}00.gz",
             file_modified_at=end + timedelta(minutes=12), fetched_at=now, now=now,
         )  # fmt: skip
+        gpm = stations.get(METAR_NEIGHBOUR)
+        if gpm is not None:
+            items = neighbour_metars(gpm, now)
+            store_reports(s, items, now, station_ids=[METAR_NEIGHBOUR])
+            s.flush()
+            for m in s.scalars(
+                select(MetarReport).where(
+                    MetarReport.station_id == METAR_NEIGHBOUR, MetarReport.fetched_at == now
+                )
+            ):
+                m.source = MARK
     return len(rows)
+
+
+def neighbour_metars(st: Station, now: datetime) -> list[dict[str, object]]:
+    """KGPM, the last 6 hours: hourly METARs with the pressure falling 0.5 hPa an hour, then a
+    SPECI as light rain begins and a METAR with gusts, a peak wind, mist and a low ceiling."""
+    last = now.replace(minute=53, second=0, microsecond=0)
+    if last > now - timedelta(minutes=3):
+        last -= timedelta(hours=1)
+    out: list[dict[str, object]] = []
+
+    def item(at: datetime, kind: str, body: str, rmk: str) -> dict[str, object]:
+        f = reading_f(st.id, st.tz, at)
+        c10, d10 = f_to_c10(f), f_to_c10(f - 12)
+        raw = (
+            f"{kind} {st.id} {at:%d%H%M}Z AUTO {body} {_body(c10)}/{_body(d10)} A3005 RMK AO2 "
+            f"{rmk} T{_tgroup(c10)}{_tgroup(d10)}"
+        )
+        return {
+            "icaoId": st.id, "obsTime": int(at.timestamp()), "metarType": kind, "rawOb": raw,
+            "reportTime": at.isoformat().replace("+00:00", "Z"),
+            "receiptTime": (at + timedelta(minutes=2)).isoformat().replace("+00:00", "Z"),
+        }  # fmt: skip
+
+    for k in range(6, 0, -1):  # 6 h ago .. 1 h ago: routine, the pressure falling
+        at = last - timedelta(hours=k)
+        out.append(item(at, "METAR", "20009KT 10SM SCT050", f"SLP{(185 - 5 * (6 - k)) % 1000:03d}"))
+    rain = last - timedelta(minutes=25)
+    out.append(item(rain, "SPECI", "20009KT 7SM -RA SCT050", "SLP158"))
+    peak = (last - timedelta(minutes=12)).minute
+    out.append(item(last, "METAR", "20012G24KT 4SM -RA BR BKN008 OVC020",
+                    f"PK WND 20030/{peak:02d} SLP155 P0002"))  # fmt: skip
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:

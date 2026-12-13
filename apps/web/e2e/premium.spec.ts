@@ -83,6 +83,9 @@ const PREMIUM_MARKERS = [
   '"source":"hfmetar"', "hf_latest", "hf_so_far", "5-MIN", "· reading ",
   // v3 Phase 12: nearby values and the upwind notice
   "change_30", "no_recent_reading", "upwind of", "dropped", "nearby-sketch",
+  // v4.1 Nearby detail: decoded reports, events, series, raw METARs of the neighbours
+  "nearby-events", "nearby-chart", "Latest report (raw)", "What changed in the last 3 hours", "Light rain began",
+  "20012G24KT", '"series"', '"events"', "pressure_change_3h",
 ]; // prettier-ignore
 
 async function expect403(request: APIRequestContext) {
@@ -557,44 +560,97 @@ test.describe("Map PRO badge in the header and mobile menu", () => {
   }
 });
 
-test.describe("Nearby stations (v3 Phase 12)", () => {
-  test("Premium: upwind first, the notice, 30-min change, no recent reading, the sketch", async ({ page }, info) => {
+test.describe("Nearby stations (v3 Phase 12, v4.1 detail)", () => {
+  test("Premium: around KDFW, tiles, chart, events, table sorts, rows open with the decoded report", async ({ page }, info) => {
+    test.setTimeout(90_000);
     await userIn(page, info, "trialing");
     await page.goto("/station/KDFW");
     await toTab(page, "nearby");
     const sec = page.getByTestId("nearby");
-    await sec.scrollIntoViewIfNeeded();
-    await expect(sec.getByRole("heading", { name: "Nearby stations" })).toBeVisible();
-    await expect(sec.getByTestId("nearby-notice")).toHaveText(/^KDTO dropped \d+° in \d+ min with the wind turning north \(010° 22G31 kt\)\. It is \d+ km upwind of KDFW\.$/);
-    await expect(sec.getByTestId("nearby-sub")).toContainText(/\(KDFW wind \d{3}° at 14 kt\)/);
-    const rows = sec.getByTestId("nearby-row");
-    await expect(rows.first()).toHaveAttribute("data-station", "KDFW"); // pinned
-    await expect(rows.nth(1)).toHaveAttribute("data-station", "KDTO"); // upwind first
-    const dto = sec.locator("[data-testid=nearby-row][data-station=KDTO]");
-    await expect(dto).toContainText("UPWIND");
-    await expect(dto.locator("td").nth(3)).toHaveText(/^−\d+°$/); // 30-min change, rounded
-    await expect(sec.locator("[data-testid=nearby-row][data-station=KADS]")).toContainText("no recent reading");
-    await expect(sec.getByTestId("nearby-sketch")).toHaveAttribute("aria-label", /Sketch of KDFW and \d+ nearby stations/);
+    await expect(sec.getByRole("heading", { name: "Around KDFW right now" })).toBeVisible();
+    await expect(sec.getByTestId("nearby-sub")).toContainText(/^\d+ stations within 50 km · KDFW wind \d{3}° 14 kt · updated \d{1,2}:\d{2} [AP]M$/);
+    await expect(sec.getByTestId("nearby-notice")).toHaveText(/^KDTO dropped \d+° in \d+ min with the wind turning north \(010° 22 kt gust 31\)\. It is \d+ km upwind of KDFW\.$/);
+    await expect(sec.getByTestId("tile-range")).toContainText(/\d+(–\d+)?°\d+ stations · spread \d+°/);
+    await expect(sec.getByTestId("tile-upwind")).toContainText("KDTO");
+    await expect(sec.getByTestId("tile-rain")).toContainText(/1 station\s*KGPM light rain since \d{1,2}:\d{2} [AP]M/);
+    const chart = sec.getByTestId("nearby-chart");
+    await expect(chart).toHaveAttribute("role", "img");
+    await expect(chart).toHaveAttribute("aria-labelledby", "nearby-sum-KDFW");
+    await expect(chart.locator("[data-testid=nearby-line][data-station=KDFW]")).toHaveAttribute("data-source", "hfmetar");
+    await expect(sec.getByTestId("nearby-summary")).toContainText(/^Summary: .*(warmer|cooler|the same)/);
+    if (!isPhone(page)) {
+      // hover: every station at that time (a pointer feature; phones read the summary and the table)
+      const box = await chart.boundingBox();
+      await page.mouse.move(box!.x + box!.width * 0.8, box!.y + box!.height * 0.5);
+      await expect(sec.getByTestId("nearby-tooltip")).toContainText(/KDFW \d+\.\d °F/);
+    }
+    const events = sec.getByTestId("nearby-events");
+    for (const t of ["Light rain began", "Gusts above 20 kt started", "Peak gust 30 kt from 200°", "Clouds lowered to BKN 800 ft"]) await expect(events).toContainText(t);
+    await expect(events).toContainText(/Pressure falling, −\d\.\d hPa in 3 h/);
+    await expect(events).not.toContainText(/approaching|will |expect/i);
+    // the table: settlement first, by distance; upwind first remembered after a reload
+    const table = sec.getByTestId("nearby-table");
+    const ids = () => table.getByTestId("nearby-row").evaluateAll((els) => els.map((e) => e.getAttribute("data-station")));
+    expect((await ids()).slice(0, 2)).toEqual(["KDFW", "KDAL"]);
+    await table.getByTestId("sort-upwind").click();
+    expect((await ids()).slice(0, 2)).toEqual(["KDFW", "KDTO"]);
+    await page.reload();
+    await expect(page.getByTestId("sort-upwind")).toHaveAttribute("aria-pressed", "true");
+    expect((await ids()).slice(0, 2)).toEqual(["KDFW", "KDTO"]);
+    await page.getByTestId("sort-warmest").click();
+    await expect(page.getByTestId("sort-warmest")).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("sort-distance").click();
+    const row = (sid: string) => page.locator(`[data-testid=nearby-row][data-station=${sid}]`);
+    await expect(row("KDTO")).toContainText("UPWIND");
+    await expect(row("KDTO")).toContainText("010° 22 kt gust 31");
+    await expect(row("KADS")).toContainText("no recent reading");
+    for (const r of await page.getByTestId("nearby-row").all()) expect(await r.innerText()).not.toMatch(/\d+G\d+|\d{3}\d{2}G?\d* kt/);
+    // open KGPM with the keyboard; one row open at a time
+    const gpm = row("KGPM").getByRole("button").first();
+    await gpm.focus();
+    await page.keyboard.press("Enter");
+    await expect(gpm).toHaveAttribute("aria-expanded", "true");
+    const det = row("KGPM").getByTestId("nearby-detail");
+    await expect(det.getByTestId("detail-tiles")).toContainText(/Exact temp\s*\d+\.\d+ °F\s*from METAR T group/);
+    await expect(det.getByTestId("detail-tiles")).toContainText(/Rain last hour\s*0\.02 in/);
+    await expect(det.getByTestId("detail-tiles")).toContainText(/Pressure\s*1015\.5 hPa\s*SLP · 3 h change −\d\.\d/);
+    await expect(det.getByTestId("detail-tiles")).toContainText(/Peak wind\s*30 kt from 200°\s*at \d{1,2}:\d{2} [AP]M/);
+    await expect(det.getByTestId("detail-tiles")).toContainText(/Clouds\s*BKN 800 ft\s*lowest ceiling/);
+    await expect(det.getByTestId("detail-raw")).toContainText(/METAR KGPM \d{6}Z AUTO 20012G24KT 4SM -RA BR BKN008/);
+    await expect(det).toContainText("Light rain began (SPECI)");
+    await expect(det.getByRole("link", { name: /Open KGPM station page/ })).toHaveCount(0); // no page for KGPM
+    if (!isPhone(page)) await expect(row("KGPM")).toContainText("Light rain");
+    const dal = row("KDAL").getByRole("button").first();
+    await dal.focus();
+    await page.keyboard.press(" ");
+    await expect(dal).toHaveAttribute("aria-expanded", "true");
+    await expect(gpm).toHaveAttribute("aria-expanded", "false");
+    await expect(row("KDAL").getByRole("link", { name: "Open KDAL station page →" })).toHaveAttribute("href", "/station/KDAL");
+    await page.keyboard.press(" ");
+    await expect(dal).toHaveAttribute("aria-expanded", "false");
+    await gpm.click();
     await axe(page, "nearby stations");
   }); // prettier-ignore
 
   for (const state of ["signed-out", "free", "expired"] as const) {
-    test(`${state}: names and distances only, no readings anywhere`, async ({ page }, info) => {
+    test(`${state}: names and distances only, the lock, no readings, events, series or raw METARs`, async ({ page, request }, info) => {
       if (state !== "signed-out") await userIn(page, info, state);
+      const api = state === "signed-out" ? request : page.request;
       const urls = recordRequests(page);
       await page.goto("/station/KDFW");
       await toTab(page, "nearby");
-      const sec = page.getByTestId("nearby");
-      await sec.scrollIntoViewIfNeeded();
+      const sec = page.getByTestId("tab-nearby-free").getByTestId("nearby");
       await expect(sec.getByTestId("nearby-locked")).toBeVisible();
       await expect(sec.locator("[data-testid=nearby-row][data-station=KDTO]")).toContainText(/KDTO[\s\S]*\d+ km [NESW]+/);
-      // the shared trial button: "Start 7-day free trial", or "See Premium" once the trial is used
-      await expect(sec.getByTestId("nearby-locked").locator("a, button").first()).toBeVisible();
-      await expect(sec.getByTestId("nearby-notice")).toHaveCount(0);
+      await expect(sec.locator("[data-testid=nearby-row][data-station=KDTO]")).not.toContainText("°");
+      await expect(page.getByTestId("tab-nearby-locked").getByTestId("tab-lock")).toContainText("See what's happening around KDFW");
+      await expect(page.getByTestId("tab-nearby-locked").getByTestId("tab-lock")).toContainText("Free: station names and distances only.");
+      for (const t of ["nearby-events", "nearby-chart", "nearby-notice", "nearby-table"]) await expect(page.getByTestId(t)).toHaveCount(0);
       expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
-      // station tabs: the free view first, then the tab's locked box
-      await expect(page.getByTestId("tab-nearby-free").getByTestId("nearby")).toBeVisible();
-      await expect(page.getByTestId("tab-nearby-locked").getByTestId("tab-lock")).toContainText("Nearby stations are Premium");
+      for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
+        const html = await (await api.get("/station/KDFW/nearby", { headers })).text();
+        for (const m of ["nearby-events", "Latest report (raw)", "20012G24KT", "Light rain began", "pressure_change_3h", '"series"']) expect(html, m).not.toContain(m);
+      }
       await expect403(page.request);
     }); // prettier-ignore
   }
@@ -1250,7 +1306,7 @@ const TABS = [
   { slug: "", name: "Overview", premium: false, lock: null },
   { slug: "/observations", name: "Observations", premium: false, lock: null },
   { slug: "/forecasts", name: "Forecasts", premium: true, lock: "Forecast tools are Premium" },
-  { slug: "/nearby", name: "Nearby", premium: true, lock: "Nearby stations are Premium" },
+  { slug: "/nearby", name: "Nearby", premium: true, lock: "See what's happening around KLAX" },
   { slug: "/climate", name: "Climate", premium: true, lock: "Climate charts are Premium" },
   { slug: "/rain", name: "Rain & snow", premium: true, lock: "Rain tracking is Premium" },
   {

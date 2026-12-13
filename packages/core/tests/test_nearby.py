@@ -149,7 +149,7 @@ DTO = Neighbour("KDTO", 37.4, 330)
 def test_notice_on_a_drop_with_the_wind_turning() -> None:
     rs = [at(30, 70.0, wind=180, kt=8), at(0, 61.0, wind=10, kt=22, gust=31)]
     text = upwind_notice("KDFW", DTO, rs)
-    assert text == ("KDTO dropped 9° in 30 min with the wind turning north (010° 22G31 kt). "
+    assert text == ("KDTO dropped 9° in 30 min with the wind turning north (010° 22 kt gust 31). "
                     "It is 37 km upwind of KDFW.")  # fmt: skip
 
 

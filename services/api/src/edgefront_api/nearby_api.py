@@ -20,6 +20,7 @@ from typing import Literal, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from edgefront_api import nearby_detail_api as nd
 from edgefront_api import schemas as s
 from edgefront_api import services
 from edgefront_core.climate import climate_date, climate_day_bounds, effective_reports
@@ -40,6 +41,7 @@ from edgefront_core.units import metar_temp_value, temp_value
 
 RECENT = timedelta(minutes=75)
 SERIES_BACK = timedelta(hours=2)
+DETAIL_BACK = timedelta(hours=6)  # v4.1: the Nearby tab's 6-hour chart
 
 
 @dataclass
@@ -206,7 +208,7 @@ def station_nearby(session: Session, st: Station, now: datetime) -> s.NearbyResp
     }
     stations = {st.id: st} | neigh
     day = _day(st, now)
-    pts = points_for(session, stations, min(day[0], now - SERIES_BACK), now)
+    pts = points_for(session, stations, min(day[0], now - DETAIL_BACK), now)
     home = latest([p.reading for p in pts.get(st.id, [])])
     home_p = next((p for p in reversed(pts.get(st.id, [])) if p.reading is home), None)
     nb = [Neighbour(lk.neighbour_id, lk.distance_km, lk.bearing_deg) for lk in links]
@@ -223,6 +225,23 @@ def station_nearby(session: Session, st: Station, now: datetime) -> s.NearbyResp
         for i in order.order
         if i in neigh
     ]
+    # v4.1 Nearby detail: decoded latest METAR, events, vs the settlement station, series, summary
+    ids = [r.station_id for r in rows]
+    dec = nd.decoded(session, ids, now)
+    home_f = (
+        rows[0].latest.temp.f_rounded if rows[0].latest and not rows[0].no_recent_reading else None
+    )
+    precip = []
+    for r in rows:
+        reps = dec.reports.get(r.station_id, [])
+        r.detail = nd.detail_out(stations[r.station_id], reps)
+        own = sorted(dec.events.get(r.station_id, []), key=lambda e: e.at, reverse=True)
+        r.events = [nd.event_out(e) for e in own]  # newest first (a peak wind has its own time)
+        if not r.is_settlement and r.latest and not r.no_recent_reading and home_f is not None:
+            r.vs_settlement = r.latest.temp.f_rounded - home_f
+        p = nd.precip_now(r.station_id, reps, now)
+        if p:
+            precip.append(p)
     notice = None
     for n in sorted((n for n in nb if n.station_id in order.upwind), key=lambda n: n.distance_km):
         text = upwind_notice(st.id, n, [p.reading for p in pts.get(n.station_id, [])])
@@ -241,6 +260,11 @@ def station_nearby(session: Session, st: Station, now: datetime) -> s.NearbyResp
         ),
         stations=rows,
         notice=notice,
+        summary=nd.summary_out(
+            rows, order.basis, [i for i in order.order if i in order.upwind], precip
+        ),
+        series=nd.series_out(ids, pts, now),
+        events=[nd.event_out(e) for e in dec.merged],
     )
 
 

@@ -6,6 +6,7 @@
  * data/sea_breeze.json: a station is coastal when it has a NOAA water station there; its `kind`
  * "lake" (KMDW, KORD) names the tab "Satellite & lake" (owner 2026-12-10).
  */
+import nearby from "@/generated/nearby.json";
 import sea from "@/generated/sea-breeze.json";
 
 export type TabKey = "overview" | "observations" | "forecasts" | "nearby" | "climate" | "rain" | "satellite" | "history"; // prettier-ignore
@@ -23,6 +24,9 @@ export interface Tab {
 const WATER = sea.stations as Record<string, { kind: string }>;
 
 export const isCoastal = (sid: string) => sid in WATER;
+/** How many reviewed nearby stations a settlement station has (data/nearby.yaml). */
+export const nearbyCount = (sid: string) =>
+  ((nearby.stations as Record<string, unknown[]>)[sid] ?? []).length;
 /** KMDW and KORD: Lake Michigan (lake-breeze panel). */
 export const isLake = (sid: string) => WATER[sid]?.kind === "lake";
 
@@ -33,7 +37,8 @@ export function tabsFor(sid: string): Tab[] {
     { key: "overview", slug: "", label: "Overview", premium: false },
     { key: "observations", slug: "observations", label: "Observations", premium: false },
     { key: "forecasts", slug: "forecasts", label: "Forecasts", premium: true, lock: { title: "Forecast tools are Premium", text: "NBM ranges, how much higher it can get today, NWS forecast changes and model accuracy." } },
-    { key: "nearby", slug: "nearby", label: "Nearby", premium: true, lock: { title: "Nearby stations are Premium", text: "Every airport station within 50 km, upwind first, with 30-minute changes." } },
+    // v4.1 (design NearbyDetail.dc.html): the lock box's words, with the station and its count
+    { key: "nearby", slug: "nearby", label: "Nearby", premium: true, lock: { title: `See what's happening around ${sid}`, text: `Live readings, gusts, rain and pressure changes at ${nearbyCount(sid)} nearby stations, with a 6-hour comparison chart. Free: station names and distances only.` } },
     { key: "climate", slug: "climate", label: "Climate", premium: true, lock: { title: "Climate charts are Premium", text: "Today's normals and records stay free on Overview. Charts and decades of history are Premium." } },
     { key: "rain", slug: "rain", label: "Rain & snow", premium: true, lock: { title: "Rain tracking is Premium", text: "Today so far, month to date vs the CLI, normals, radar loop and snowfall." } },
     lake

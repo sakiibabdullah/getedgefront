@@ -179,8 +179,9 @@ def order_neighbours(neighbours: Sequence[Neighbour], wind_dir: int | None, wind
 def fmt_wind(r: Reading) -> str:
     if r.wind_dir is None or r.wind_kt is None:
         return "wind —"
-    g = f"G{r.gust_kt}" if r.gust_kt else ""
-    return f"{r.wind_dir:03d}° {r.wind_kt}{g} kt"
+    from edgefront_core.nearby_detail import wind_text  # the site-wide format (v4.1)
+
+    return wind_text(r.wind_dir, r.wind_kt, r.gust_kt)
 
 
 def upwind_notice(settlement_id: str, n: Neighbour, readings: Sequence[Reading]) -> str | None:
