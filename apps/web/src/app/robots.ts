@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 
+import { SITE_URL } from "@/lib/brand";
 import { indexingEnabled } from "@/lib/deploy";
-import { SITE_URL } from "@/lib/site";
 
 export const NOT_INDEXED = [
   "/api/",

@@ -6,7 +6,7 @@ to the end of the latest local climate day among our stations (capped at what th
 48 h for 00/06/12/18Z, else 18 h), plus the land mask once per process to choose each station's
 grid point: the nearest land point among the 4 nearest (KSFO's nearest is over the bay).
 
-Same rules as GFS: EdgeFront's own client and User-Agent, retries and timeouts, one run stored
+Same rules as GFS: Soraventiq's own client and User-Agent, retries and timeouts, one run stored
 as model "hrrr" (latest 4 kept), a /status line. Values are stored as HRRR gives them (K → °C).
 """
 

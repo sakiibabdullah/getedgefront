@@ -6,7 +6,7 @@
 Sources are the Latin `woff2` files next/font downloads from Google Fonts (all SIL Open Font
 License 1.1, which allows subsetting and self-hosting; licence notes in
 apps/web/src/app/fonts/README.md). For each font: the weight axis is limited to the weights the
-UI uses and only the characters EdgeFront prints are kept.
+UI uses and only the characters Soraventiq prints are kept.
 """
 
 from __future__ import annotations

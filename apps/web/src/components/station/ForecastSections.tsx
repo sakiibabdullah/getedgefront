@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { BRAND_NAME } from "@/lib/brand";
 import { usePremiumData, usePremiumTier } from "@/lib/premium/client";
 import type {
   AccuracyResponse,
@@ -185,7 +186,7 @@ function Ranges({ d, stationId, zone }: { d: NbmRangesResponse; stationId: strin
         </>
       )}
       <p className="text-[12px] text-muted" data-testid="fc-ranges-note">
-        NBM model probability, computed by EdgeFront from NBM&apos;s percentiles
+        NBM model probability, computed by {BRAND_NAME} from NBM&apos;s percentiles
         {day ? ` (${runLabel(day.cycle_time)})` : ""}.{" "}
         {kind === "high"
           ? `NBM's high is the daytime 12-hour maximum${window ? ` (${window} ${zone})` : ""}, not the midnight-to-midnight climate-day high.`
@@ -256,7 +257,7 @@ function Rise({ d, stationId, off, zone }: { d: RiseResponse; stationId: string;
           )}
         </p>
       </div>
-      <p className="text-[12px] text-muted">Model guidance: the highest value each model still has for today. Not a forecast by EdgeFront.</p>
+      <p className="text-[12px] text-muted">Model guidance: the highest value each model still has for today. Not a forecast by {BRAND_NAME}.</p>
     </Card>
   );
 } // prettier-ignore

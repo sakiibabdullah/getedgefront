@@ -29,16 +29,16 @@ test.describe("CSV downloads", () => {
     expect(res.status()).toBe(200);
     expect(res.headers()["content-type"]).toContain("text/csv");
     expect(res.headers()["cache-control"]).toBe("private, no-store");
-    expect(res.headers()["content-disposition"]).toMatch(/^attachment; filename="edgefront-KDFW-metars-\d{4}-\d{2}-\d{2}\.csv"$/);
+    expect(res.headers()["content-disposition"]).toMatch(/^attachment; filename="soraventiq-KDFW-metars-\d{4}-\d{2}-\d{2}\.csv"$/);
     expect(res.headers()["x-downloads-remaining"]).toBe("49");
     const text = await res.text();
-    expect(text).toMatch(/^# EdgeFront export: KDFW, METAR and SPECI reports, last 168 hours, newest first\. Generated .+\. Sources: NOAA Aviation Weather Center \(U\.S\. government data, public domain\)\.\r\n/);
+    expect(text).toMatch(/^# Soraventiq export: KDFW, METAR and SPECI reports, last 168 hours, newest first\. Generated .+\. Sources: NOAA Aviation Weather Center \(U\.S\. government data, public domain\)\.\r\n/);
     expect(text.split("\r\n")[1]).toMatch(/^observed_at,report_type,temp_c,temp_f,/);
     expect(text.split("\r\n").length).toBeGreaterThan(4);
     for (const d of ["five-minute", "daily-summaries", "climate"]) {
       const r = await page.request.get(`/api/export/stations/KDFW/${d}`);
       expect(r.status(), d).toBe(200);
-      expect(await r.text(), d).toMatch(/^# EdgeFront export: KDFW, /);
+      expect(await r.text(), d).toMatch(/^# Soraventiq export: KDFW, /);
     }
     expect((await page.request.get("/api/export/stations/KDFW/nope")).status()).toBe(404);
     expect((await page.request.get("/api/export/stations/KZZZ/metars")).status()).toBe(404);
@@ -57,7 +57,7 @@ test.describe("CSV downloads", () => {
     const metar = page.getByRole("button", { name: "Download CSV: METAR reports, last 7 days" });
     await metar.scrollIntoViewIfNeeded();
     const [file] = await Promise.all([page.waitForEvent("download"), metar.click()]);
-    expect(file.suggestedFilename()).toMatch(/^edgefront-KDFW-metars-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(file.suggestedFilename()).toMatch(/^soraventiq-KDFW-metars-\d{4}-\d{2}-\d{2}\.csv$/);
     await expect(page.getByRole("button", { name: "Download CSV: 5-minute readings, last 7 days" })).toBeVisible();
     await page.goto("/station/KDFW"); // daily summaries stay on the Overview
     await expect(page.getByRole("button", { name: "Download CSV: CLI and DSM daily summaries, last 90 days" })).toBeVisible();

@@ -6,7 +6,7 @@
   `_offset`/`_length` per field. URL layout as built by the `ecmwf-opendata` package
   (verified 2026-11-25; 06Z/18Z runs use the `oper` stream too).
 
-All requests go through EdgeFront's own HTTP client, so every upstream sees the EdgeFront
+All requests go through Soraventiq's own HTTP client, so every upstream sees the Soraventiq
 User-Agent with contact (owner A2). The Herbie / ecmwf-opendata download paths use the
 default `python-requests` agent (and Herbie pings a third-party mirror), so they are not used
 for transfers; see CONTEXT §4.4.

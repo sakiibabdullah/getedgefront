@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { BRAND_NAME } from "@/lib/brand";
 import { useNearViewport, useNow } from "@/lib/hooks";
 import { inFiveMinuteFeed } from "@/lib/coverage";
 import { usePremiumData, usePremiumTier } from "@/lib/premium/client";
@@ -252,7 +253,7 @@ export function ModelGuidance({
         <span className="text-[12.5px] text-muted-2">
           Third-party forecast models at the station&apos;s grid point or forecast point, with the
           observed {data?.observed.kind === "5min" ? "5-minute" : "METAR"} line on top so you can
-          compare. Not EdgeFront forecasts.
+          compare. Not {BRAND_NAME} forecasts.
         </span>
       </div>
 
@@ -340,7 +341,7 @@ export function ModelGuidance({
       ) : null}
 
       {load.status === "failed" ? (
-        <UpstreamDown what="The EdgeFront API" />
+        <UpstreamDown what={`The ${BRAND_NAME} API`} />
       ) : !data ? (
         <Skeleton className="h-[300px]" label="Loading model guidance" />
       ) : !anyAvailable ? (
@@ -375,9 +376,9 @@ export function ModelGuidance({
             ))}
           </ul>
           <p className="text-[12px] leading-normal text-muted-2">
-            Model output is shown for reference. EdgeFront does not rank, blend or endorse models,
-            and does not make its own forecast. Values are plotted only at each model&apos;s own
-            valid times, at the nearest land grid point (or the NWS forecast point), without any
+            Model output is shown for reference. {BRAND_NAME} does not rank, blend or endorse
+            models, and does not make its own forecast. Values are plotted only at each model&apos;s
+            own valid times, at the nearest land grid point (or the NWS forecast point), without any
             adjustment. Cloud categories are drawn at fixed midpoints; the category is the data:
             GFS-MOS and LAMP at the METAR cover midpoints (CL 0 %, FW 19 %, SC 44 %, BK 75 %, OV 100
             %), PFM at the midpoints of the NWS PFM ranges (CL 0–5 %, FW 5–25 %, SC 25–50 %, B1

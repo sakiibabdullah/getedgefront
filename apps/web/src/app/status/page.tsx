@@ -6,6 +6,7 @@ import { PageShell } from "@/components/Chrome";
 import { RelativeAge } from "@/components/RelativeAge";
 import { Skeleton, UpstreamDown } from "@/components/states";
 import { getStatus } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import { COVERAGE, inFiveMinuteFeed } from "@/lib/coverage";
 import { formatZulu } from "@/lib/time";
 import type { HfStatus, SourceStatus } from "@/lib/types";
@@ -13,8 +14,7 @@ import { pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
   title: "Status",
-  description:
-    "Live status of every EdgeFront data feed: when each was last checked and its latest data.",
+  description: `Live status of every ${BRAND_NAME} data feed: when each was last checked and its latest data.`,
   path: "/status",
 });
 
@@ -28,7 +28,7 @@ export default function StatusPage() {
         <div className="flex flex-col gap-2">
           <h1 className="font-display text-[36px] font-bold tracking-[-0.02em]">Status</h1>
           <p className="max-w-2xl text-text-2">
-            Each feed as EdgeFront sees it: when it was last checked successfully and the time of
+            Each feed as {BRAND_NAME} sees it: when it was last checked successfully and the time of
             the newest data it brought. Credits and licences are on <Link href="/sources">Sources</Link>.
           </p>
         </div>

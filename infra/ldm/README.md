@@ -2,7 +2,7 @@
 
 Goal: Railway's `worker` downloads the 5-minute HFMETAR files from your LDM server over HTTPS.
 `madis-api` keeps listening only on `127.0.0.1:8000`; **Caddy** in front of it gets a free HTTPS
-certificate for `ldm.getedgefront.com` and forwards only `/health` and `/api/v1/hfmetar/*`.
+certificate for `ldm.soraventiq.com` and forwards only `/health` and `/api/v1/hfmetar/*`.
 
 Why not an IP allowlist: Railway's Hobby plan has no static outbound IP addresses, so the server
 can't tell Railway apart from anyone else by IP. Protection is: HTTPS only (the token never
@@ -29,13 +29,13 @@ Wait until the prompt shows **`root@ldm:~#`**. Only then paste the commands. If 
 
 ## 1. DNS at Namecheap (in the browser)
 
-1. Namecheap → Domain List → `getedgefront.com` → **Manage** → **Advanced DNS**.
+1. Namecheap → Domain List → `soraventiq.com` → **Manage** → **Advanced DNS**.
 2. **Add New Record** → Type **A Record**, Host **`ldm`**, Value **`143.110.213.207`**, TTL
    **Automatic** → save (green tick).
 3. Check it (on the server, after ~5–30 minutes):
 
    ```
-   getent ahosts ldm.getedgefront.com | head -1
+   getent ahosts ldm.soraventiq.com | head -1
    ```
 
    It must print `143.110.213.207`. Don't continue until it does (Caddy needs it for the
@@ -111,7 +111,7 @@ systemctl status caddy --no-pager
 journalctl -u caddy --no-pager -n 30
 ```
 
-Look for `certificate obtained successfully` for `ldm.getedgefront.com`. (It needs step 1's DNS
+Look for `certificate obtained successfully` for `ldm.soraventiq.com`. (It needs step 1's DNS
 and ports 80/443 open.)
 
 ## 4. Check the API token (and rotate it if it's weak)
@@ -144,10 +144,10 @@ On the server (this goes out through DNS, HTTPS and Caddy like Railway does):
 
 ```
 TOKEN="$(grep -E '^MADIS_API_TOKEN=' /opt/madis-api/.env | cut -d= -f2- | tr -d "\"' \r\n")"
-curl -s -o /dev/null -w 'health: %{http_code}\n' https://ldm.getedgefront.com/health
-curl -s -o /dev/null -w 'files with token: %{http_code}\n' -H "Authorization: Bearer ${TOKEN}" https://ldm.getedgefront.com/api/v1/hfmetar/files
-curl -s -o /dev/null -w 'files without token: %{http_code}\n' https://ldm.getedgefront.com/api/v1/hfmetar/files
-curl -s -o /dev/null -w 'anything else: %{http_code}\n' https://ldm.getedgefront.com/docs
+curl -s -o /dev/null -w 'health: %{http_code}\n' https://ldm.soraventiq.com/health
+curl -s -o /dev/null -w 'files with token: %{http_code}\n' -H "Authorization: Bearer ${TOKEN}" https://ldm.soraventiq.com/api/v1/hfmetar/files
+curl -s -o /dev/null -w 'files without token: %{http_code}\n' https://ldm.soraventiq.com/api/v1/hfmetar/files
+curl -s -o /dev/null -w 'anything else: %{http_code}\n' https://ldm.soraventiq.com/docs
 unset TOKEN
 ```
 
@@ -160,7 +160,7 @@ Railway → `worker` → Variables (then Deploy):
 
 | Variable | Value |
 |---|---|
-| `LDM_API_BASE_URL` | `https://ldm.getedgefront.com` |
+| `LDM_API_BASE_URL` | `https://ldm.soraventiq.com` |
 | `MADIS_API_TOKEN` | the token (step 4) 🔒 |
 | `HF_INGEST_ENABLED` | `false` until the Phase 9 PR is merged and deployed, then `true` |
 

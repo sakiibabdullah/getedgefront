@@ -18,7 +18,7 @@ const DESCRIPTIONS: Record<Exclude<TabKey, "overview">, (id: string, name: strin
   history: (id, name) => `Any past day at ${id} (${name}): the official NWS climate report high and low, every METAR and 5-minute reading, and what the forecasts said.`,
 }; // prettier-ignore
 
-/** A tab's title ("KMIA Forecasts", then the site's " | EdgeFront"), description and canonical URL. */
+/** A tab's title ("KMIA Forecasts", then the site's " | Soraventiq"), description and canonical URL. */
 export async function tabMetadata(params: Promise<{ id: string }>, key: Exclude<TabKey, "overview">): Promise<Metadata> {
   const { id } = await params;
   const st = KNOWN.get(id.toUpperCase());

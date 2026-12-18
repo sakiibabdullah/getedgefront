@@ -14,6 +14,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session, sessionmaker
 
 from edgefront_core.alert_email import AlertMailer
+from edgefront_core.brand import SITE_URL
 from edgefront_core.db import session_scope
 from edgefront_core.models import SourceHealth
 from edgefront_core.settings import Settings
@@ -51,7 +52,7 @@ def check_sources(
                 key, f"{src.label} is failing",
                 f"{src.label} ({src.producer}) has had no successful run since {since}: at least "
                 f"3 runs in a row failed (schedule every {src.schedule_seconds // 60} min).\n"
-                f"Last error: {err}\nPublic status: https://getedgefront.com/status",
+                f"Last error: {err}\nPublic status: {SITE_URL}/status",
             )  # fmt: skip
         else:
             mailer.resolved(key, f"{src.label} is working again")

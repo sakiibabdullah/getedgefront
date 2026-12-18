@@ -68,7 +68,7 @@ def main() -> None:
             "# Fixtures: nomads_text\n\n"
             "Real NOMADS text bulletins. Each file keeps only the blocks for the registry "
             "stations (copied verbatim, in bulletin order); every other station block was "
-            "dropped to keep the fixtures small. Requests sent with the EdgeFront User-Agent "
+            "dropped to keep the fixtures small. Requests sent with the Soraventiq User-Agent "
             "(CONTEXT.md §4).\n\n"
             "| File | URL | Fetched (UTC) | HTTP | Full size | Stations kept | Not in bulletin |\n"
             "|---|---|---|---|---|---|---|\n",

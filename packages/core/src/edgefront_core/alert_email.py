@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 
+from edgefront_core.brand import BRAND_NAME
 from edgefront_core.timeutil import utcnow
 
 log = logging.getLogger("edgefront.alerts")
@@ -45,7 +46,7 @@ class AlertMailer:
         last = self.last_sent.get(key)
         if last is not None and self.now() - last < REPEAT:
             return False
-        if self._send(f"[EdgeFront alert] {subject}", body, key):
+        if self._send(f"[{BRAND_NAME} alert] {subject}", body, key):
             self.last_sent[key] = self.now()
             return True
         return False
@@ -56,7 +57,7 @@ class AlertMailer:
             return False
         self.open.discard(key)
         was_sent = self.last_sent.pop(key, None) is not None
-        return was_sent and self._send(f"[EdgeFront resolved] {subject}", body or subject, key)
+        return was_sent and self._send(f"[{BRAND_NAME} resolved] {subject}", body or subject, key)
 
     def _send(self, subject: str, body: str, key: str) -> bool:
         try:
@@ -67,7 +68,7 @@ class AlertMailer:
                     "from": self.sender,
                     "to": [self.to],
                     "subject": subject[:200],
-                    "text": f"{body}\n\nSent by the EdgeFront worker.",
+                    "text": f"{body}\n\nSent by the {BRAND_NAME} worker.",
                 },
                 timeout=10,
             )

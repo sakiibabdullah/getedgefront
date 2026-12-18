@@ -42,6 +42,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
+# As in packages/core/src/edgefront_core/brand.py (this file runs alone in its image).
+BRAND_NAME = "Soraventiq"
+
 
 def log(msg: str, level: str = "INFO", **extra: object) -> None:
     rec = {"ts": datetime.now(UTC).isoformat(), "level": level, "logger": "edgefront.backup",
@@ -97,16 +100,17 @@ def alert_failure(summary: str, post: Any = None) -> bool:
         log("alert email off (RESEND_API_KEY, ALERT_EMAIL or EMAIL_FROM not set)", level="WARNING")
         return False
     body = json.dumps({
-        "from": sender, "to": [to], "subject": "[EdgeFront alert] Nightly database backup failed",
+        "from": sender, "to": [to],
+        "subject": f"[{BRAND_NAME} alert] Nightly database backup failed",
         "text": f"The nightly backup did not complete: {summary}\n\nNothing new was stored tonight "
                 f"for the database(s) named above; older backups are untouched. Check Railway → "
                 f"backup → the latest run's logs, then run it again (Run now).\n\nSent by the "
-                f"EdgeFront backup job.",
+                f"{BRAND_NAME} backup job.",
     }).encode()  # fmt: skip
     req = urllib.request.Request(
         "https://api.resend.com/emails", data=body, method="POST",
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
-                 "User-Agent": "EdgeFront-backup"},
+                 "User-Agent": f"{BRAND_NAME}-backup"},
     )  # fmt: skip
     try:
         with (post or urllib.request.urlopen)(req, timeout=15) as r:
@@ -125,7 +129,7 @@ class Target(NamedTuple):
 
 
 def targets() -> list[Target]:
-    """EdgeFront's database always; the Netflix service's once NETFLIX_DATABASE_URL is set."""
+    """Soraventiq's database always; the Netflix service's once NETFLIX_DATABASE_URL is set."""
     out = [Target("edgefront", "DATABASE_URL", os.environ.get("BACKUP_PREFIX", "edgefront/"))]
     if os.environ.get("NETFLIX_DATABASE_URL"):
         out.append(

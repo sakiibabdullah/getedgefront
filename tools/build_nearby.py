@@ -49,7 +49,7 @@ def env() -> dict[str, str]:
 
 
 ENV = env()
-UA = f"EdgeFront/1.0 (getedgefront.com; {ENV.get('CONTACT_EMAIL', '')})"
+UA = "Soraventiq/1.0 (soraventiq.com; support@soraventiq.com)"
 
 
 def get(url: str, headers: dict[str, str] | None = None, tries: int = 3) -> bytes:
@@ -148,7 +148,7 @@ def madis_station_ids(n_files: int = 6) -> set[str]:
     sys.path.insert(0, str(REPO / "services" / "worker" / "src"))
     from scipy.io import netcdf_file
 
-    base = "https://ldm.getedgefront.com"
+    base = "https://ldm.soraventiq.com"
     auth = {"Authorization": f"Bearer {ENV['MADIS_API_TOKEN']}"}
     listing = json.loads(get(f"{base}/api/v1/hfmetar/files", auth))
     files = listing["files"] if isinstance(listing, dict) else listing

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { BRAND_NAME } from "@/lib/brand";
+
 import { RelativeAge } from "./RelativeAge";
 
 export function Skeleton({
@@ -46,7 +48,7 @@ export function NoData({ what = "data", children }: { what?: string; children?: 
   return (
     <Box tone="neutral" title={`No ${what} received yet`}>
       {children ??
-        "EdgeFront checks the source on a schedule; this fills in when the first report arrives."}
+        `${BRAND_NAME} checks the source on a schedule; this fills in when the first report arrives.`}
     </Box>
   );
 }
@@ -116,7 +118,7 @@ export function StationNotFound({ id }: { id?: string }) {
         )}
       </p>
       <p className="text-text-2">
-        EdgeFront covers the U.S. stations that weather markets settle on.{" "}
+        {BRAND_NAME} covers the U.S. stations that weather markets settle on.{" "}
         <Link href="/">See all stations</Link>.
       </p>
     </div>

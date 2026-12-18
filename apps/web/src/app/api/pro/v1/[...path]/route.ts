@@ -6,7 +6,7 @@ import { API_PER_MONTH } from "@/lib/pro/limits";
 import { envelope, resolve } from "@/lib/pro/routes";
 
 /**
- * The Pro + API (v3 Phase 17 part 2): GET https://getedgefront.com/api/pro/v1/… with
+ * The Pro + API (v3 Phase 17 part 2): GET https://soraventiq.com/api/pro/v1/… with
  * `Authorization: Bearer efk_…`. Read-only JSON; every response names its sources. See
  * lib/pro/routes.ts for the endpoints and lib/pro/gate.ts for keys and limits.
  */

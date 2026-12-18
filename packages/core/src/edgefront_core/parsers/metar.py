@@ -1,7 +1,7 @@
 """Focused METAR/SPECI decoder for U.S. reports (CONTEXT.md §6.1).
 
 Built and tested against real reports from aviationweather.gov (tests/fixtures/aviationweather).
-Decodes only what EdgeFront uses; everything else stays in `raw_text`. Never guesses: a group
+Decodes only what Soraventiq uses; everything else stays in `raw_text`. Never guesses: a group
 that is missing or malformed decodes to None.
 """
 

@@ -34,7 +34,7 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "data" / "sea_breeze.json"
-UA = "EdgeFront/1.0 (+https://getedgefront.com)"
+UA = "Soraventiq/1.0 (soraventiq.com; support@soraventiq.com)"
 NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/{}.geojson"
 NDBC_META = "https://www.ndbc.noaa.gov/activestations.xml"
 UPWIND_KM = 50

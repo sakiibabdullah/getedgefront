@@ -1,8 +1,8 @@
 # Refund & Cancellation Policy
 
-**Effective date:** December 2, 2026
+**Effective date:** December 18, 2026
 
-This policy is part of our [Terms of Service](/terms). It applies to the EdgeFront Premium subscription.
+This policy is part of our [Terms of Service](/terms). It applies to the {{BRAND_NAME}} Premium subscription.
 
 ## Free trial
 - New subscribers get a **7-day free trial**. A payment card is required to start it.
@@ -22,7 +22,7 @@ You can also cancel from your **Link account** at link.com.
 - Your cancellation takes effect at the **end of your current paid period**: the end of the month on the monthly plan, or the end of the year on the annual plan.
 - You keep Premium until then.
 - You **won't be charged again**.
-- You'll receive a confirmation email from EdgeFront with the date your Premium ends.
+- You'll receive a confirmation email from {{BRAND_NAME}} with the date your Premium ends.
 
 ## Annual plan reminder
 If you are on the annual plan, we email you **30 to 60 days before** it renews, with the renewal date, the price and how to cancel. If you cancel before the renewal date, you won't be charged for the next year.
@@ -38,13 +38,13 @@ We may also give a refund or credit at our discretion in other cases, for exampl
 
 ## Payments through Link
 - Payments are processed by **Link**, a service of Stripe, which is the merchant of record for your purchase.
-- Your statement may show **LINK.COM\* EDGEFRONT**.
+- Your statement may show **{{STATEMENT_DESCRIPTOR_DISPLAY}}**.
 - You can also contact Link support about billing.
 - Link may process refund requests for your purchase under its own [Consumer Terms](https://link.com/terms).
 - Refunds go back to your original payment method, normally within 5–10 business days, depending on your bank.
 
 ## How to ask for a refund
-Email support@getedgefront.com with:
+Email {{SUPPORT_EMAIL}} with:
 - the email address on your account;
 - the date and amount of the charge;
 - why you think it should be refunded.
@@ -58,4 +58,4 @@ Please contact us before disputing a charge with your bank. Most billing problem
 - If you don't want to continue at the new price, cancel before the change takes effect and you won't be charged the new price.
 
 ## Contact
-EdgeFront · Email: support@getedgefront.com
+{{BRAND_NAME}} · Email: {{SUPPORT_EMAIL}}

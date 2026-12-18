@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 
 import { LegalPage } from "@/components/LegalPage";
+import { BRAND_NAME } from "@/lib/brand";
 import { pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
   title: "Refund & Cancellation Policy",
-  description: "EdgeFront Premium: free trial, cancelling online at any time, and refunds.",
+  description: `${BRAND_NAME} Premium: free trial, cancelling online at any time, and refunds.`,
   path: "/refund",
 });
 

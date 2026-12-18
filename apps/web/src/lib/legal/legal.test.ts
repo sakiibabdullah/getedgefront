@@ -43,16 +43,16 @@ describe("renewal disclosure (ROSCA / Florida)", () => {
 describe("legal markdown", () => {
   it("headings become anchors; text is escaped; placeholders are highlighted", () => {
     const r = renderLegal(
-      "# Terms\n\n**Effective date:** [OWNER: date]\n\n## 1. Who can use EdgeFront\n- **18+** & <b>x</b>\n- see [Privacy](/privacy)\n\n| A | B |\n|---|---|\n| 1 | `2` |\n",
+      "# Terms\n\n**Effective date:** [OWNER: date]\n\n## 1. Who can use Soraventiq\n- **18+** & <b>x</b>\n- see [Privacy](/privacy)\n\n| A | B |\n|---|---|\n| 1 | `2` |\n",
     );
     expect(r.title).toBe("Terms");
     expect(r.effective).toBe(
       '<strong>Effective date:</strong> <mark class="legal-todo">[OWNER: date]</mark>',
     );
     expect(r.headings).toEqual([
-      { id: "1-who-can-use-edgefront", text: "1. Who can use EdgeFront" },
+      { id: "1-who-can-use-soraventiq", text: "1. Who can use Soraventiq" },
     ]);
-    expect(r.html).toContain('<h2 id="1-who-can-use-edgefront">');
+    expect(r.html).toContain('<h2 id="1-who-can-use-soraventiq">');
     expect(r.html).not.toContain("Effective date");
     expect(r.html).toContain("<li><strong>18+</strong> &amp; &lt;b&gt;x&lt;/b&gt;</li>");
     expect(r.html).toContain('<a href="/privacy">Privacy</a>');

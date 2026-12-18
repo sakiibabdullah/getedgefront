@@ -72,7 +72,7 @@ class Station(Base):
     )
 
     id: Mapped[str] = mapped_column(String(8), primary_key=True)  # ICAO, e.g. KNYC
-    name: Mapped[str] = mapped_column(String(120))  # EdgeFront display name (from stations.yaml)
+    name: Mapped[str] = mapped_column(String(120))  # Soraventiq display name (from stations.yaml)
     official_name: Mapped[str | None] = mapped_column(String(160))  # upstream name (enrichment)
     city: Mapped[str] = mapped_column(String(80))
     state: Mapped[str] = mapped_column(String(2))
@@ -340,7 +340,7 @@ class NwsForecast(Base):
 
 
 class ModelRun(Base):
-    """One run of one model as EdgeFront received it (CONTEXT §4.4, §7).
+    """One run of one model as Soraventiq received it (CONTEXT §4.4, §7).
 
     `issuer` separates runs that share a model and cycle time but come from different
     producers: the PFM is issued per NWS office (office id), everything else uses ''.
@@ -357,7 +357,7 @@ class ModelRun(Base):
     model: Mapped[str] = mapped_column(String(16))
     cycle_time: Mapped[datetime] = _ts(nullable=False)
     issuer: Mapped[str] = mapped_column(String(8), default="", server_default="")
-    available_at: Mapped[datetime] = _ts(nullable=False)  # when EdgeFront first saw the run
+    available_at: Mapped[datetime] = _ts(nullable=False)  # when Soraventiq first saw the run
     fetched_at: Mapped[datetime | None] = _ts()  # last successful download for this run
     updated_at: Mapped[datetime | None] = _ts()
     status: Mapped[str] = mapped_column(String(16), default="partial", server_default="partial")

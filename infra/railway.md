@@ -13,9 +13,10 @@ were checked against docs.railway.com on 2026-11-26 (links inline).
 
 | Service | Source | Public? | Port | Notes |
 |---|---|---|---|---|
-| `web` | repo `main`, `apps/web/Dockerfile` | **yes, the only public service** | `PORT` (Railway sets it) | Next.js, listens on `::` |
+| `web` | repo `main`, `apps/web/Dockerfile` | **yes, the site** | `PORT` (Railway sets it) | Next.js, listens on `::` |
 | `api` | repo `main`, `services/api/Dockerfile` | no | `8000` | FastAPI; runs migrations + seed before each deploy |
 | `worker` | repo `main`, `services/worker/Dockerfile` | no | none | exactly 1 replica; the only process that contacts upstream sources |
+| `redirect` | repo `main`, `infra/redirect/Dockerfile` | yes (the two `www` names) | `PORT` | Caddy: 301 to `https://soraventiq.com` ([steps](rebrand/redirect-service.md)) |
 | `backup` | repo `main`, `services/backup/Dockerfile` | no | none | cron `30 7 * * *` (UTC), pg_dump → your S3 bucket, exits |
 | `Postgres` | Railway Postgres template | no | 5432 (private) | volume attached; **no public TCP proxy** |
 
@@ -40,7 +41,7 @@ to IPv4 **and** IPv6, so every service listens on `::` with IPv4 accepted
 
 ## 2. Connect the GitHub repo
 
-**+ Create → GitHub Repo →** the private EdgeFront repo (authorize the Railway GitHub app for that
+**+ Create → GitHub Repo →** the private Soraventiq repo (authorize the Railway GitHub app for that
 repo only). Repeat for each of `api`, `worker`, `web`, `backup` (four services from the same repo),
 then rename each service exactly as in the table (the names become the private DNS names).
 
@@ -143,10 +144,10 @@ reference variable: type it literally, do not paste the URL.
 | `DB_SIZE_WARN_BYTES` | `3221225472` (3 GB) | |
 | `FIVE_MIN_RETENTION_DAYS` | `7` | optional; days of 5-minute data kept (v4 Part 0) |
 | `WORKER_UPSTREAM_ENABLED` | `true` | |
-| `LDM_API_BASE_URL` | `https://ldm.getedgefront.com` (v2 Phase 9) | |
+| `LDM_API_BASE_URL` | `https://ldm.soraventiq.com` (v2 Phase 9) | |
 | `MADIS_API_TOKEN` | the madis-api token ([ldm/README.md](ldm/README.md) step 4) | 🔒 |
 | `HF_INGEST_ENABLED` | `false` until the Phase 9 merge is deployed, then `true` | |
-| `WEB_URL` | `https://getedgefront.com` (v3 Phase 17: the daily annual renewal-notice call) | |
+| `WEB_URL` | `https://soraventiq.com` (v3 Phase 17: the daily annual renewal-notice call) | |
 | `CRON_SECRET` | 32+ random characters, the **same value on web** | 🔒 |
 
 **web**
@@ -154,7 +155,9 @@ reference variable: type it literally, do not paste the URL.
 | Variable | Value | |
 |---|---|---|
 | `API_INTERNAL_URL` | `http://api.railway.internal:8000` | |
-| `NEXT_PUBLIC_SITE_URL` | `https://<generated>.up.railway.app` now; `https://getedgefront.com` after go-live (needs a redeploy: it is built in) | |
+| `NEXT_PUBLIC_SITE_URL` | `https://soraventiq.com` (built in: a change needs a redeploy) | |
+| `CANONICAL_HOST`, `LEGACY_HOSTS` | `soraventiq.com`; `getedgefront.com,www.getedgefront.com`: the old domain's 301 ([rebrand/env-switch.md](rebrand/env-switch.md)) | |
+| `EMAIL_REPLY_TO` | optional; default `support@soraventiq.com` | |
 | `INDEXING_ENABLED` | `false` until go-live | |
 | `CSP_MODE` | `report-only` for the first days, then `enforce` | |
 | `HSTS_ENABLED` | `false` until the custom domain serves HTTPS | |
@@ -192,7 +195,7 @@ after the build (fails on secret names, DB URLs, `railway.internal` or e-mail ad
 2. Deploy `worker`: the log shows `upstream identity` with `contact_set: true`, then `worker lock
    acquired`, then jobs.
 3. Run station enrichment once (positions, NWS office/grid, PFM points): `worker` → **⋯ → Run
-   command** (or Railway shell) `/app/.venv/bin/python -m edgefront_core.enrich_stations` (use the full path: the console shell does not put the app's virtualenv on PATH, so plain `python` is the system Python without EdgeFront).
+   command** (or Railway shell) `/app/.venv/bin/python -m edgefront_core.enrich_stations` (use the full path: the console shell does not put the app's virtualenv on PATH, so plain `python` is the system Python without Soraventiq).
 4. Deploy `web`; open the generated domain. `/api/health` should say `"status":"ok"` within ~30 min
    (all sources must have run once).
 5. Deploy `backup` once by hand (**Deploy → Run now**) and check the bucket for
@@ -200,32 +203,36 @@ after the build (fails on secret names, DB URLs, `railway.internal` or e-mail ad
 
 ## 6. Custom domain (only after the owner says "go live")
 
-On `web` → **Settings → Networking → Custom Domain**: add `getedgefront.com`, then add
-`www.getedgefront.com`. Railway shows, per domain, a **CNAME** target (like `xxxxxx.up.railway.app`)
+> Since the rebrand, `web` holds `soraventiq.com` and the old `getedgefront.com` (Railway allows two
+> custom domains per service); both `www` names are on the `redirect` service
+> ([rebrand/redirect-service.md](rebrand/redirect-service.md)). The steps below are the general ones.
+
+On `web` → **Settings → Networking → Custom Domain**: add `soraventiq.com`, then add
+`www.soraventiq.com`. Railway shows, per domain, a **CNAME** target (like `xxxxxx.up.railway.app`)
 and a **TXT** verification record (name + value). **Both are required**; without the TXT the domain
 answers 404 ([working with domains](https://docs.railway.com/networking/domains/working-with-domains)).
 
 **A. Registrar supports CNAME flattening / ALIAS / ANAME at the apex** (e.g. Cloudflare, DNSimple,
 Namecheap, bunny.net):
-1. Apex: record `@` → type CNAME (or ALIAS/ANAME) → the target Railway shows for `getedgefront.com`.
-2. `www`: CNAME → the target Railway shows for `www.getedgefront.com`.
+1. Apex: record `@` → type CNAME (or ALIAS/ANAME) → the target Railway shows for `soraventiq.com`.
+2. `www`: CNAME → the target Railway shows for `www.soraventiq.com`.
 3. Both TXT records exactly as shown.
 4. Wait for Railway to show both domains verified and the certificate issued (minutes; DNS can take
    up to 72 h).
 
 **B. Registrar cannot (Route 53, Azure DNS, GoDaddy, Hostinger and others): move DNS to Cloudflare.**
-1. Cloudflare → Add site `getedgefront.com` (Free plan) → copy the two Cloudflare nameservers.
+1. Cloudflare → Add site `soraventiq.com` (Free plan) → copy the two Cloudflare nameservers.
 2. At the registrar, replace the nameservers with Cloudflare's. Wait until Cloudflare says active.
 3. In Cloudflare DNS: `@` CNAME → Railway target, `www` CNAME → Railway's `www` target, the TXT
    records; set the CNAMEs to **DNS only (grey cloud)**. (If you later turn the orange-cloud proxy
    on, Cloudflare's SSL mode must be **Full**, not Full (strict), or you get redirect loops.)
 4. **www → apex 301:** Railway serves both names; the redirect is done in Cloudflare: Rules →
-   **Bulk Redirects**: `https://www.getedgefront.com` → `https://getedgefront.com`, status **301**,
+   **Bulk Redirects**: `https://www.soraventiq.com` → `https://soraventiq.com`, status **301**,
    preserve path + query. (With option A and no Cloudflare, add the same redirect at your DNS host
    if it offers one; otherwise keep `www` as a second name and the site's canonical URLs point to
    the apex.)
 
-**After the domain works** (in this order): set `NEXT_PUBLIC_SITE_URL=https://getedgefront.com`
+**After the domain works** (in this order): set `NEXT_PUBLIC_SITE_URL=https://soraventiq.com`
 and redeploy `web` (canonicals, sitemap, OpenGraph use it); set `HSTS_ENABLED=true`; check
 `/robots.txt`, `/sitemap.xml` and a page's `<link rel="canonical">`; then — on the owner's word —
 `INDEXING_ENABLED=true` (removes `X-Robots-Tag: noindex` and opens robots.txt).
@@ -245,15 +252,15 @@ curl -s --max-time 10 http://api.railway.internal:8000/api/v1/health   # must fa
 UptimeRobot (free: 50 monitors, 5-minute checks, e-mail alerts) or Better Stack (free tier) both
 work. Steps for UptimeRobot:
 1. uptimerobot.com → sign up with the owner's e-mail → **Alert contacts**: confirm that e-mail.
-2. **New monitor → HTTP(s)** — name `EdgeFront web`, URL `https://<web-domain>/`, interval 5 min.
+2. **New monitor → HTTP(s)** — name `Soraventiq web`, URL `https://<web-domain>/`, interval 5 min.
    Alerts on any non-2xx/3xx or timeout.
-3. **New monitor → Keyword** — name `EdgeFront data`, URL `https://<web-domain>/api/health`, keyword
+3. **New monitor → Keyword** — name `Soraventiq data`, URL `https://<web-domain>/api/health`, keyword
    `"status":"ok"`, alert when the keyword is **missing**. `/api/health` answers
    `{"status":"ok"}` when the API, its database and every ingest source (METAR, CLI, DSM ×2,
    forecast, 7 models, worker heartbeat, retention) are healthy; `"degraded"` plus
    `unhealthy_sources: [...]` when a source is late; HTTP 503 `"down"` when the API or DB is down.
 4. Send a **test notification** from the monitor's menu and confirm the e-mail arrives (launch
-   checklist item). After go-live, change both URLs to `https://getedgefront.com`.
+   checklist item). After go-live, change both URLs to `https://soraventiq.com`.
 
 Logs: every service writes one JSON object per line (`ts`, `level`, `logger`, `msg`, `source`,
 counts, durations, errors), so Railway's log view can filter, e.g. `@level:ERROR` or
@@ -267,8 +274,7 @@ row counts per table and `db_mb`, and becomes a `WARNING` above `DB_SIZE_WARN_BY
 - **Owner action: email IEM (Daryl Herzmann, akrherz@iastate.edu) about our use** before going live:
   what we fetch (DSM text products via `/api/1/nws/afos/list.json` and `/api/1/nwstext/{product_id}`),
   how often (one list request per station every ~12 min with jitter, product text only for new
-  products), and the User-Agent we send: the same as for NWS, `EdgeFront/1.0 (getedgefront.com;
-  <CONTACT_EMAIL>)`, so IEM can see who we are and reach us.
+  products), and the User-Agent we send: the same as for NWS, `Soraventiq/1.0 (soraventiq.com; support@soraventiq.com)`, so IEM can see who we are and reach us.
 - Terms (owner review, Q17): data described as public domain, usable "for any lawful purpose", no
   warranty, attribution appreciated. **We attribute** on the station page and `/sources`: "DSM via
   Iowa Environmental Mesonet, Iowa State University".

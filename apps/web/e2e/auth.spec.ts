@@ -164,7 +164,7 @@ test.describe("accounts", () => {
     await page.goto("/signin");
     await page.getByRole("button", { name: "Continue with Google" }).click();
     await expect(page).toHaveURL(/\/signin.*error=/);
-    await expect(formAlert(page)).toContainText("already an EdgeFront account with this email");
+    await expect(formAlert(page)).toContainText("already a Soraventiq account with this email");
     await expectSignedOut(page);
   });
 

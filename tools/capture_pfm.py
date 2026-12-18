@@ -47,7 +47,7 @@ def main() -> None:
     if not readme.exists():
         readme.write_text(
             "# Fixtures: nws_pfm\n\nReal Point Forecast Matrices from api.weather.gov, saved "
-            "verbatim. Requests sent with the EdgeFront User-Agent (CONTEXT.md §4).\n\n"
+            "verbatim. Requests sent with the Soraventiq User-Agent (CONTEXT.md §4).\n\n"
             "| File | URL | Fetched (UTC) | HTTP |\n|---|---|---|---|\n",
             encoding="utf-8",
             newline="\n",

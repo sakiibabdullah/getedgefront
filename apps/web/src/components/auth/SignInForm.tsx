@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 
 import { authClient, reloadTo, signInWithGoogle } from "@/lib/auth/client";
 import { PASSWORD_MESSAGES, PASSWORD_MIN, passwordProblem } from "@/lib/auth/password";
+import { BRAND_NAME } from "@/lib/brand";
 
 import { Field, FormMessage, GoogleIcon, ghostBtn, PasswordField, primaryBtn } from "./forms";
 
@@ -29,7 +30,7 @@ export function authErrorMessage(code: string | undefined, status?: number): str
       return "Enter a valid email address.";
     case "account_not_linked":
     case "ACCOUNT_NOT_LINKED":
-      return "There is already an EdgeFront account with this email. Sign in with your email and password, confirm your email, then connect Google from your account page.";
+      return `There is already a ${BRAND_NAME} account with this email. Sign in with your email and password, confirm your email, then connect Google from your account page.`;
     case "INVALID_TOKEN":
       return "This link is invalid or has expired. Request a new one.";
     default:

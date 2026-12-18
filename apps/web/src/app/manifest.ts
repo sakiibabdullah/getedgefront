@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
 
-/** Web app manifest (phone home-screen shortcut): the EdgeFront mark on a teal tile. */
+import { BRAND_NAME } from "@/lib/brand";
+
+/** Web app manifest (phone home-screen shortcut): the Soraventiq mark on a teal tile. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "EdgeFront",
-    short_name: "EdgeFront",
+    name: BRAND_NAME,
+    short_name: BRAND_NAME,
     description: "Observed weather at the U.S. settlement stations, with source and time stamp.",
     start_url: "/",
     display: "browser",

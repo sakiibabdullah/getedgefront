@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { BRAND_DOMAIN, BRAND_NAME } from "@/lib/brand";
+
 import { HeaderAccount } from "./HeaderAccount";
 import { PastDueBanner } from "./billing/PastDueBanner";
 import { ProPill } from "./billing/ProPill";
@@ -9,27 +11,43 @@ import { ServicesMenu } from "./ServicesMenu";
 
 export { LockIcon }; // kept for existing imports
 
+/** The mark alone (kept as is in the 2026-12 rebrand); swap it here when there is a new logo. */
+export function LogoMark() {
+  return (
+    <svg width="34" height="22" viewBox="0 0 34 22" aria-hidden>
+      <path
+        d="M1 17 C9 17 11 7 17 7 S25 17 33 17"
+        fill="none"
+        stroke="#0A6E69"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M7 14.6 L10.6 10.2 L12.4 15.2 Z M15.2 7.4 L19.4 3.6 L19.8 8.6 Z M23.4 11.2 L28 8.8 L26.8 14 Z"
+        fill="#0A6E69"
+      />
+    </svg>
+  );
+}
+
+/** The name set in the brand typeface. */
+export function Wordmark() {
+  return (
+    <span className="font-display text-xl font-bold tracking-[-0.02em]" data-testid="wordmark">
+      {BRAND_NAME}
+    </span>
+  );
+}
+
 export function Logo() {
   return (
     <Link
       href="/"
       className="flex items-center gap-2.5 text-ink no-underline hover:text-ink"
-      aria-label="EdgeFront home"
+      aria-label={`${BRAND_NAME} home`}
     >
-      <svg width="34" height="22" viewBox="0 0 34 22" aria-hidden>
-        <path
-          d="M1 17 C9 17 11 7 17 7 S25 17 33 17"
-          fill="none"
-          stroke="#0A6E69"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-        />
-        <path
-          d="M7 14.6 L10.6 10.2 L12.4 15.2 Z M15.2 7.4 L19.4 3.6 L19.8 8.6 Z M23.4 11.2 L28 8.8 L26.8 14 Z"
-          fill="#0A6E69"
-        />
-      </svg>
-      <span className="font-display text-xl font-bold tracking-[-0.02em]">EdgeFront</span>
+      <LogoMark />
+      <Wordmark />
     </Link>
   );
 }
@@ -101,9 +119,9 @@ export function Footer({ ecmwf = false, iem = false }: { ecmwf?: boolean; iem?: 
     <footer className="mt-auto bg-footer text-[#C9D1CE]">
       <div className="mx-auto grid max-w-(--container-content) grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-7 px-4 py-9 text-[13px] leading-relaxed sm:px-8">
         <div className="flex flex-col gap-2">
-          <span className="font-display text-lg font-bold text-white">EdgeFront</span>
+          <span className="font-display text-lg font-bold text-white">{BRAND_NAME}</span>
           <span>Observed weather data with its source and time stamp.</span>
-          <span className="font-mono text-xs">getedgefront.com</span>
+          <span className="font-mono text-xs">{BRAND_DOMAIN}</span>
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-white">Sources</span>
@@ -126,8 +144,8 @@ export function Footer({ ecmwf = false, iem = false }: { ecmwf?: boolean; iem?: 
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-white">Independent</span>
           <span>
-            EdgeFront is not affiliated with Kalshi, Polymarket or Robinhood. Venue names identify
-            which markets use a station.
+            {BRAND_NAME} is not affiliated with Kalshi, Polymarket or Robinhood. Venue names
+            identify which markets use a station.
           </span>
         </div>
         <div className="flex flex-col gap-1.5">

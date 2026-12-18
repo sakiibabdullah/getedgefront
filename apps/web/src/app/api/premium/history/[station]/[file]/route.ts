@@ -1,4 +1,5 @@
 import registry from "@/generated/stations.json";
+import { BRAND_SLUG } from "@/lib/brand";
 import { logJson } from "@/lib/deploy";
 import { toDayCsv } from "@/lib/history";
 import type { HistoryResponse } from "@/lib/premium/types";
@@ -31,7 +32,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/premium/history
     headers: {
       ...NO_STORE,
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="edgefront-${sid}-${date}.csv"`,
+      "Content-Disposition": `attachment; filename="${BRAND_SLUG}-${sid}-${date}.csv"`,
     },
   });
 } // prettier-ignore

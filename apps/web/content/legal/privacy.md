@@ -1,8 +1,10 @@
 # Privacy Policy
 
-**Effective date:** December 13, 2026
+**Effective date:** December 18, 2026
 
-This policy explains how **EdgeFront**, a sole proprietorship based in Florida, USA ("EdgeFront", "we", "us"), collects, uses and shares personal information when you use getedgefront.com (the "Service").
+This policy explains how **{{BRAND_NAME}}**, a sole proprietorship based in Florida, USA ("{{BRAND_NAME}}", "we", "us"), collects, uses and shares personal information when you use {{BRAND_DOMAIN}} (the "Service").
+
+{{BRAND_NAME}} was previously called EdgeFront (getedgefront.com).
 
 **In short:**
 - You can use the free Service **without an account**.
@@ -31,7 +33,7 @@ This policy explains how **EdgeFront**, a sole proprietorship based in Florida, 
 
 **Cookies and local storage:**
 - We use **essential cookies only**, to keep you signed in and to protect sign-in forms.
-- The cookies are `better-auth.session_token` (keeps you signed in; expires 30 days after you last use the site; named `__Secure-better-auth.session_token` on HTTPS) and `better-auth.state` (5 minutes, only while you sign in with Google). In your browser's local storage we keep one key, `better-auth.message`, which tells your other open EdgeFront tabs when you sign in or out; it contains no personal information.
+- The cookies are `better-auth.session_token` (keeps you signed in; expires 30 days after you last use the site; named `__Secure-better-auth.session_token` on HTTPS) and `better-auth.state` (5 minutes, only while you sign in with Google). In your browser's local storage we keep one key, `better-auth.message`, which tells your other open {{BRAND_NAME}} tabs when you sign in or out; it contains no personal information.
 - We do not use analytics, advertising or social-media tracking cookies.
 
 We do **not** collect sensitive personal information such as government IDs, precise location, health or biometric data.
@@ -54,7 +56,7 @@ We use personal information to:
 ## 3. Google user data
 If you sign in with Google, we use only your basic profile data (name, email address and Google account ID), and only to create your account and sign you in. We do not request access to your Gmail, Drive, contacts or any other Google data.
 
-EdgeFront's use and transfer of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. We do not sell Google user data, use it for advertising, or share it except as needed to provide the Service.
+{{BRAND_NAME}}'s use and transfer of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. We do not sell Google user data, use it for advertising, or share it except as needed to provide the Service.
 
 ## 4. Who we share information with
 We share personal information only with service providers who help us run the Service, under contracts that limit their use of it, and as described below.
@@ -68,13 +70,13 @@ We share personal information only with service providers who help us run the Se
 | Google | Sign-in with Google (if you choose it) | The sign-in exchange |
 | OpenFreeMap | Map tiles on the Premium map | Your IP address and browser info when your browser loads map tiles |
 
-**Other services.** The Netflix Top 10 data is collected by a separate EdgeFront service on our own servers. Your browser never connects to it, and we don't share any of your personal information with it or with Netflix.
+**Other services.** The Netflix Top 10 data is collected by a separate {{BRAND_NAME}} service on our own servers. Your browser never connects to it, and we don't share any of your personal information with it or with Netflix.
 
 **Link (Stripe) uses your payment information as an independent controller under the [Stripe Privacy Policy](https://stripe.com/privacy).**
 
 We may also disclose information:
 - if required by law, subpoena or court order;
-- to protect the rights, safety and security of EdgeFront, our users or others;
+- to protect the rights, safety and security of {{BRAND_NAME}}, our users or others;
 - in connection with a sale or transfer of the business. In that case we will notify you, and the new owner must honor this policy.
 
 **We do not sell personal information and do not share it for cross-context behavioral advertising.**
@@ -98,7 +100,7 @@ We may also disclose information:
 - **Deletion:** delete your account in **Account**, or ask us.
 - **Email:** you can't opt out of transactional emails while you have an account, because they're needed for the Service. We don't send marketing emails.
 
-To make a request, email support@getedgefront.com from the address on your account. We will respond within 30 days and may need to verify your identity. We will not discriminate against you for using your rights.
+To make a request, email {{SUPPORT_EMAIL}} from the address on your account. We will respond within 30 days and may need to verify your identity. We will not discriminate against you for using your rights.
 
 **EEA/UK users** also have the right to:
 - object to or restrict certain processing;
@@ -122,4 +124,4 @@ We don't track users across other websites and don't sell or share personal info
 - The effective date at the top shows the latest version.
 
 ## 12. Contact
-EdgeFront · Email: support@getedgefront.com
+{{BRAND_NAME}} · Email: {{SUPPORT_EMAIL}}

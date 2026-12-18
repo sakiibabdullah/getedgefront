@@ -3,7 +3,7 @@
  * no images, no tracking pixels) plus a text version. Copy is operational, not legal.
  */
 
-import { SITE_URL, SUPPORT_EMAIL } from "@/lib/site";
+import { BRAND_DOMAIN, BRAND_NAME, SITE_URL, SUPPORT_EMAIL } from "@/lib/brand";
 
 export interface Email {
   kind:
@@ -20,7 +20,7 @@ export interface Email {
   subject: string;
   html: string;
   text: string;
-  /** Where replies go (default: EMAIL_FROM). */
+  /** Where replies go (default: EMAIL_REPLY_TO, else the support address). */
   replyTo?: string;
 }
 
@@ -45,18 +45,18 @@ function layout(title: string, paragraphs: string[], button?: { label: string; u
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title></head>` +
     `<body style="margin:0;padding:24px;background:#F4F5F2;color:#101A1C;font-family:Arial,Helvetica,sans-serif;font-size:16px">` +
     `<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #DDE1DC;border-radius:12px;padding:28px">` +
-    `<p style="margin:0 0 20px;font-weight:700;font-size:18px">EdgeFront</p><h1 style="margin:0 0 16px;font-size:20px">${esc(title)}</h1>` +
+    `<p style="margin:0 0 20px;font-weight:700;font-size:18px">${BRAND_NAME}</p><h1 style="margin:0 0 16px;font-size:20px">${esc(title)}</h1>` +
     body +
     cta +
-    `<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#4A5552">You received this because of an action on your EdgeFront account. Questions: <a href="mailto:${SUPPORT_EMAIL}" style="color:#0A6E69">${SUPPORT_EMAIL}</a> · <a href="${SITE_URL}/terms" style="color:#0A6E69">Terms</a> · <a href="${SITE_URL}/privacy" style="color:#0A6E69">Privacy</a></p>` +
-    `<p style="margin:8px 0 0;font-size:13px;color:#4A5552">EdgeFront · getedgefront.com</p>` +
+    `<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#4A5552">You received this because of an action on your ${BRAND_NAME} account. Questions: <a href="mailto:${SUPPORT_EMAIL}" style="color:#0A6E69">${SUPPORT_EMAIL}</a> · <a href="${SITE_URL}/terms" style="color:#0A6E69">Terms</a> · <a href="${SITE_URL}/privacy" style="color:#0A6E69">Privacy</a></p>` +
+    `<p style="margin:8px 0 0;font-size:13px;color:#4A5552">${BRAND_NAME} · ${BRAND_DOMAIN}</p>` +
     `</div></body></html>`
   );
 }
 
 function plain(title: string, paragraphs: string[], link?: string) {
   return [
-    "EdgeFront",
+    BRAND_NAME,
     "",
     title,
     "",
@@ -64,7 +64,7 @@ function plain(title: string, paragraphs: string[], link?: string) {
     ...(link ? [link, ""] : []),
     `Questions: ${SUPPORT_EMAIL}`,
     `Terms: ${SITE_URL}/terms · Privacy: ${SITE_URL}/privacy`,
-    "EdgeFront · getedgefront.com",
+    `${BRAND_NAME} · ${BRAND_DOMAIN}`,
   ].join("\n");
 }
 
@@ -89,10 +89,10 @@ export const verifyEmail = (to: string, url: string) =>
   make(
     "verify",
     to,
-    "Confirm your EdgeFront email",
+    `Confirm your ${BRAND_NAME} email`,
     "Confirm your email",
     [
-      "Confirm this address to finish setting up your EdgeFront account. The link works for 24 hours.",
+      `Confirm this address to finish setting up your ${BRAND_NAME} account. The link works for 24 hours.`,
       "If you did not create an account, you can ignore this email.",
     ],
     { label: "Confirm email", url },
@@ -102,10 +102,10 @@ export const resetPassword = (to: string, url: string) =>
   make(
     "reset",
     to,
-    "Reset your EdgeFront password",
+    `Reset your ${BRAND_NAME} password`,
     "Reset your password",
     [
-      "Someone asked to reset the password for this EdgeFront account. The link works for 1 hour and can be used once.",
+      `Someone asked to reset the password for this ${BRAND_NAME} account. The link works for 1 hour and can be used once.`,
       "If it was not you, ignore this email; your password stays the same.",
     ],
     { label: "Choose a new password", url },
@@ -115,29 +115,35 @@ export const passwordChanged = (to: string, signInUrl: string) =>
   make(
     "password_changed",
     to,
-    "Your EdgeFront password was changed",
+    `Your ${BRAND_NAME} password was changed`,
     "Your password was changed",
     [
-      "The password for your EdgeFront account was just changed, and you were signed out on your other devices.",
+      `The password for your ${BRAND_NAME} account was just changed, and you were signed out on your other devices.`,
       "If you did not do this, reset your password right away from the sign-in page.",
     ],
     { label: "Go to sign in", url: signInUrl },
   );
 
 export const accountDeleted = (to: string) =>
-  make("account_deleted", to, "Your EdgeFront account was deleted", "Your account was deleted", [
-    "Your EdgeFront account and its sign-in details have been deleted. You can keep using the free pages without an account.",
-    "If you did not ask for this, reply to this email.",
-  ]);
+  make(
+    "account_deleted",
+    to,
+    `Your ${BRAND_NAME} account was deleted`,
+    "Your account was deleted",
+    [
+      `Your ${BRAND_NAME} account and its sign-in details have been deleted. You can keep using the free pages without an account.`,
+      "If you did not ask for this, reply to this email.",
+    ],
+  );
 
 export const existingAccount = (to: string, signInUrl: string, resetUrl: string) =>
   make(
     "existing_account",
     to,
-    "You already have an EdgeFront account",
+    `You already have a ${BRAND_NAME} account`,
     "You already have an account",
     [
-      "Someone tried to create an EdgeFront account with this email, but you already have one. Nothing was changed.",
+      `Someone tried to create a ${BRAND_NAME} account with this email, but you already have one. Nothing was changed.`,
       "Sign in with your existing account, or reset your password if you have forgotten it.",
       `Reset your password: ${resetUrl}`,
     ],
@@ -150,10 +156,10 @@ export const trialEnding = (to: string, when: string, amount: string, accountUrl
   make(
     "trial_ending",
     to,
-    "Your EdgeFront Premium trial ends soon",
+    `Your ${BRAND_NAME} Premium trial ends soon`,
     "Your free trial ends soon",
     [
-      `Your EdgeFront Premium trial ends on ${when}. Your card will then be charged ${amount} for the first month, unless you cancel before.`,
+      `Your ${BRAND_NAME} Premium trial ends on ${when}. Your card will then be charged ${amount} for the first month, unless you cancel before.`,
       "To keep Premium, you don't need to do anything. To cancel, open your account page and choose Manage billing.",
     ],
     { label: "Manage billing", url: accountUrl },
@@ -165,7 +171,7 @@ export const subscriptionCancelled = (to: string, until: string, accountUrl: str
   make(
     "subscription_cancelled",
     to,
-    "Your EdgeFront Premium subscription is cancelled",
+    `Your ${BRAND_NAME} Premium subscription is cancelled`,
     "Your subscription is cancelled",
     [
       `Your Premium subscription is cancelled. You keep Premium until ${until}. You won't be charged again.`,
@@ -189,7 +195,7 @@ export interface RenewalNoticeInput {
 export function renewalNotice(to: string, n: RenewalNoticeInput): Email {
   const withTax = n.amountWithTax ? ` (${n.amountWithTax} including tax)` : "";
   const card = n.card ? `your ${n.card}` : "your payment method on file";
-  const subject = `Your EdgeFront Premium annual plan renews on ${n.renewsOn}`;
+  const subject = `Your ${BRAND_NAME} Premium annual plan renews on ${n.renewsOn}`;
   const b = (t: string) => `<strong>${esc(t)}</strong>`;
   const p = (inner: string) => `<p style="margin:0 0 16px;line-height:1.5">${inner}</p>`;
   const link = (url: string, label = url) =>
@@ -201,7 +207,7 @@ export function renewalNotice(to: string, n: RenewalNoticeInput): Email {
     `<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #DDE1DC;border-radius:12px;padding:28px">` +
     p("Hi,") +
     p(
-      `Your ${b(`EdgeFront Premium annual plan renews automatically on ${n.renewsOn}`)}. On that date we'll charge ${b(`${n.price} plus applicable tax`)}${esc(withTax)} to ${esc(card)}, unless you cancel before then.`,
+      `Your ${b(`${BRAND_NAME} Premium annual plan renews automatically on ${n.renewsOn}`)}. On that date we'll charge ${b(`${n.price} plus applicable tax`)}${esc(withTax)} to ${esc(card)}, unless you cancel before then.`,
     ) +
     p(
       `${b("To cancel or change plans:")} sign in and go to ${b("Account → Manage billing")}: ${link(n.accountUrl)}. If you cancel, you keep Premium until ${esc(n.renewsOn)} and won't be charged again.`,
@@ -209,19 +215,19 @@ export function renewalNotice(to: string, n: RenewalNoticeInput): Email {
     p(
       `Questions? Reply to this email or write to ${link(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL)}.`,
     ) +
-    `<p ${small}>EdgeFront · ${link(`${SITE_URL}/terms`, "Terms")} · ${link(`${SITE_URL}/refund`, "Refund & Cancellation Policy")}</p>` +
+    `<p ${small}>${BRAND_NAME} · ${link(`${SITE_URL}/terms`, "Terms")} · ${link(`${SITE_URL}/refund`, "Refund & Cancellation Policy")}</p>` +
     `<p ${small}>You're receiving this because you have an annual subscription. It's a required notice, so there is no unsubscribe link.</p>` +
     `</div></body></html>`;
   const text = [
     "Hi,",
     "",
-    `Your EdgeFront Premium annual plan renews automatically on ${n.renewsOn}. On that date we'll charge ${n.price} plus applicable tax${withTax} to ${card}, unless you cancel before then.`,
+    `Your ${BRAND_NAME} Premium annual plan renews automatically on ${n.renewsOn}. On that date we'll charge ${n.price} plus applicable tax${withTax} to ${card}, unless you cancel before then.`,
     "",
     `To cancel or change plans: sign in and go to Account → Manage billing: ${n.accountUrl}. If you cancel, you keep Premium until ${n.renewsOn} and won't be charged again.`,
     "",
     `Questions? Reply to this email or write to ${SUPPORT_EMAIL}.`,
     "",
-    `EdgeFront · Terms: ${SITE_URL}/terms · Refund & Cancellation Policy: ${SITE_URL}/refund`,
+    `${BRAND_NAME} · Terms: ${SITE_URL}/terms · Refund & Cancellation Policy: ${SITE_URL}/refund`,
     "",
     "You're receiving this because you have an annual subscription. It's a required notice, so there is no unsubscribe link.",
   ].join("\n");
@@ -230,7 +236,7 @@ export function renewalNotice(to: string, n: RenewalNoticeInput): Email {
 
 /** Phase 11 B4: an operator alert (to ALERT_EMAIL, never to a customer). Plain facts only. */
 export const operatorAlert = (to: string, subject: string, lines: string[]) =>
-  make("alert", to, `[EdgeFront alert] ${subject}`, subject, [
+  make("alert", to, `[${BRAND_NAME} alert] ${subject}`, subject, [
     ...lines,
-    "Sent by the EdgeFront web service.",
+    `Sent by the ${BRAND_NAME} web service.`,
   ]);

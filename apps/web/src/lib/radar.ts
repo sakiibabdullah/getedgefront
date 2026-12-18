@@ -6,11 +6,13 @@
  * 12 frames over the last 60 minutes: from the newest time NOAA has, one frame every 5 minutes
  * back, each the nearest time NOAA published (it updates about every 4 minutes).
  */
+import { USER_AGENT } from "@/lib/brand";
+
 export const RADAR_WMS =
   "https://nowcoast.noaa.gov/geoserver/observations/weather_radar/conus_base_reflectivity_mosaic/ows";
 export const RADAR_LAYER = "conus_base_reflectivity_mosaic";
 export const RADAR_SOURCE = "NOAA nowCOAST · NEXRAD base reflectivity mosaic";
-export const RADAR_UA = "EdgeFront/1.0 (+https://getedgefront.com)";
+export const RADAR_UA = USER_AGENT;
 export const FRAMES = 12;
 export const STEP_MIN = 5;
 export const WIDTH = 800;

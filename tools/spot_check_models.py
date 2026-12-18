@@ -11,7 +11,7 @@
   whitespace (not the fixed-width decoder) and compared with the stored native °F.
 - PFM: the raw product text; the point block's Temp row split on whitespace.
 
-Every request uses the EdgeFront User-Agent. Prints a Markdown table.
+Every request uses the Soraventiq User-Agent. Prints a Markdown table.
 """
 
 from __future__ import annotations

@@ -8,6 +8,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import * as brand from "../src/lib/brand.ts";
+
 const here = dirname(fileURLToPath(import.meta.url));
 // LEGAL_DIR / LEGAL_OUT: tests only (a temporary folder instead of the real documents)
 const dir = process.env.LEGAL_DIR ?? resolve(here, "../content/legal");
@@ -23,10 +25,25 @@ export function findPlaceholders(text) {
   return found;
 }
 
+/** {{NAME}} in the documents → the value in src/lib/brand.ts, so a rename is one line there. */
+const TOKENS = {
+  BRAND_NAME: brand.BRAND_NAME,
+  BRAND_NAME_UPPER: brand.BRAND_NAME.toUpperCase(),
+  BRAND_DOMAIN: brand.BRAND_DOMAIN,
+  SUPPORT_EMAIL: brand.SUPPORT_EMAIL,
+  STATEMENT_DESCRIPTOR_DISPLAY: brand.STATEMENT_DESCRIPTOR_DISPLAY.replace(/\*/g, "\\*"),
+};
+export function fillTokens(md, where = "document") {
+  return md.replace(/\{\{([^}]*)\}\}/g, (_m, k) => {
+    if (!Object.hasOwn(TOKENS, k)) throw new Error(`${where}: unknown token {{${k}}}`);
+    return TOKENS[k];
+  });
+}
+
 const docs = {};
 const left = [];
 for (const name of DOCS) {
-  const md = readFileSync(resolve(dir, `${name}.md`), "utf8");
+  const md = fillTokens(readFileSync(resolve(dir, `${name}.md`), "utf8"), `${name}.md`);
   if (/<!--/.test(md)) throw new Error(`${name}.md still has an HTML comment block`);
   docs[name] = md;
   for (const p of findPlaceholders(md)) left.push(`${name}.md:${p.line}  ${p.text.slice(0, 110)}`);

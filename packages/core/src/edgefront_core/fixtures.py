@@ -33,7 +33,7 @@ def capture(source: str, filename: str, url: str, accept: str | None = None) -> 
     if not readme.exists():
         readme.write_text(
             f"# Fixtures: {source}\n\nReal upstream responses, saved verbatim. "
-            "Requests sent with the EdgeFront User-Agent from CONTEXT.md §4 (incl. contact).\n\n"
+            "Requests sent with the Soraventiq User-Agent from CONTEXT.md §4 (incl. contact).\n\n"
             "| File | URL | Fetched (UTC) | HTTP |\n|---|---|---|---|\n",
             encoding="utf-8",
             newline="\n",

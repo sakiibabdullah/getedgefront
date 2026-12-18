@@ -106,7 +106,7 @@ export function checkoutSessionParams(i: CheckoutInput): Stripe.Checkout.Session
     payment_method_collection: "always",
     success_url: `${i.siteUrl}/account?checkout=success`,
     cancel_url: `${i.siteUrl}/pricing?checkout=cancelled`,
-    // Who sells: EdgeFront (default; Stripe Tax only if STRIPE_TAX_ENABLED) or, if the owner
+    // Who sells: Soraventiq (default; Stripe Tax only if STRIPE_TAX_ENABLED) or, if the owner
     // turns it on, Stripe as merchant of record (Managed Payments), which handles tax itself.
     // Stated explicitly because Stripe accounts can default to Managed Payments.
     ...(i.managedPayments

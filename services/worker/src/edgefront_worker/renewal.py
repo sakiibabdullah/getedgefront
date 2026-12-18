@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from edgefront_core.alert_email import AlertMailer
+from edgefront_core.brand import BRAND_NAME
 
 log = logging.getLogger("edgefront.worker.renewal")
 PATH = "/api/internal/renewal-notices"
@@ -41,7 +42,7 @@ class RenewalNoticeJob:
                 self.url,
                 headers={
                     "Authorization": f"Bearer {self.secret}",
-                    "User-Agent": "EdgeFront-worker",
+                    "User-Agent": f"{BRAND_NAME}-worker",
                 },
                 timeout=120,
             )

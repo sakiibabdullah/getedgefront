@@ -21,7 +21,7 @@ KT_PER_MS = 1.943844492
 
 
 def to_canonical(native_value: float | None, native_unit: str) -> tuple[float | None, str]:
-    """(value, unit) in EdgeFront's stored units. Raises on a unit we never decided on."""
+    """(value, unit) in Soraventiq's stored units. Raises on a unit we never decided on."""
     if native_unit == "category":
         return None, "category"
     if native_value is None:

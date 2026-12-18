@@ -1,5 +1,6 @@
 import { apiInternalUrl } from "@/lib/api";
 import { getViewer } from "@/lib/auth/viewer";
+import { BRAND_SLUG } from "@/lib/brand";
 import { logJson } from "@/lib/deploy";
 import { DATASETS, toCsv } from "@/lib/pro/csv";
 import { CSV_PER_DAY, secondsToNextDay, utcDay } from "@/lib/pro/limits";
@@ -54,7 +55,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/export/stations/
     headers: {
       ...NO_STORE,
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="edgefront-${sid}-${name}-${day}.csv"`,
+      "Content-Disposition": `attachment; filename="${BRAND_SLUG}-${sid}-${name}-${day}.csv"`,
       "X-Downloads-Remaining": String(Math.max(0, CSV_PER_DAY - used)),
     },
   });

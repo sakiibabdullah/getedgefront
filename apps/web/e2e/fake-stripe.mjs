@@ -1,7 +1,7 @@
 // Fake Stripe for end-to-end tests only (CI never contacts Stripe). The web server points
 // stripe-node at it when E2E_FAKE_STRIPE_URL is set (refused outside localhost / on Railway).
 //   node e2e/fake-stripe.mjs        (port FAKE_STRIPE_PORT, default 4466)
-// It implements the API calls EdgeFront makes, simple hosted Checkout and Customer Portal pages,
+// It implements the API calls Soraventiq makes, simple hosted Checkout and Customer Portal pages,
 // and sends webhooks signed exactly like Stripe's (t=…,v1=HMAC-SHA256) to FAKE_STRIPE_WEBHOOK_URL
 // with FAKE_STRIPE_WEBHOOK_SECRET. Test controls live under /__ (fail a payment, recover, end, renews_in).
 import { createHmac, randomBytes } from "node:crypto";
@@ -206,7 +206,7 @@ createServer(async (req, res) => {
     return html(
       res,
       "Fake Checkout",
-      `<h1>Subscribe to EdgeFront Premium</h1><p data-testid="offer">${trial}</p><p data-testid="line-price">${s.price}</p><p>Card: 4242 4242 4242 4242</p><form method="post" action="/checkout/${s.id}/complete"><button type="submit">${s.trial_days ? "Start trial" : "Subscribe"}</button></form><p><a href="${s.cancel_url}">Back</a></p>`,
+      `<h1>Subscribe to Soraventiq Premium</h1><p data-testid="offer">${trial}</p><p data-testid="line-price">${s.price}</p><p>Card: 4242 4242 4242 4242</p><form method="post" action="/checkout/${s.id}/complete"><button type="submit">${s.trial_days ? "Start trial" : "Subscribe"}</button></form><p><a href="${s.cancel_url}">Back</a></p>`,
     );
   }
   if (req.method === "POST" && (m = p.match(/^\/checkout\/([^/]+)\/complete$/))) {
@@ -269,7 +269,7 @@ createServer(async (req, res) => {
     return html(
       res,
       "Fake Customer Portal",
-      `<h1>Manage your subscription</h1><p>Visa •••• 4242</p>${form}<p><a href="${ret}">Return to EdgeFront</a></p>`,
+      `<h1>Manage your subscription</h1><p>Visa •••• 4242</p>${form}<p><a href="${ret}">Return to Soraventiq</a></p>`,
     );
   }
   if (req.method === "POST" && (m = p.match(/^\/portal\/[^/]+\/(cancel|resume)$/))) {

@@ -1,4 +1,4 @@
-# EdgeFront v3: more Premium value (plan)
+# Soraventiq v3: more Premium value (plan)
 
 > Starts **after the v2 public launch (Phase 11)**. Research: `claude/RESEARCH_v3_premium_features.md`. Designs: canvas page **"v3 Premium+"**: StationV3 (new parts only), **StationV3Full** (whole station page), Climate, **MapV3** (map layers); Alerts is a bucket-list design.
 > Rules unchanged:

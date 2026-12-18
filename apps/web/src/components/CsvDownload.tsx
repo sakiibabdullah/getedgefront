@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { BRAND_SLUG } from "@/lib/brand";
 import { usePremiumTier } from "@/lib/premium/client";
 
 /**
@@ -31,7 +32,7 @@ export function CsvDownload({
       const res = await fetch(`/api/export/stations/${stationId}/${dataset}${query ? `?${query}` : ""}`);
       if (res.status === 429) return setState("limit");
       if (!res.ok) return setState("error");
-      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `edgefront-${stationId}-${dataset}.csv`;
+      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `${BRAND_SLUG}-${stationId}-${dataset}.csv`;
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url;

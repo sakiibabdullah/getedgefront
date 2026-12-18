@@ -132,24 +132,24 @@ describe("annual renewal notice: sending", () => {
 });
 
 describe("annual renewal notice: the email (owner's copy, annual-plan-addendum.md §4)", () => {
-  const base = { renewsOn: "Dec 4, 2027", price: "$200.00", accountUrl: "https://getedgefront.com/account" };
+  const base = { renewsOn: "Dec 4, 2027", price: "$200.00", accountUrl: "https://soraventiq.com/account" };
   it("renewal date, price plus tax, the card, how to cancel; replies go to support", () => {
     const e = renewalNotice("a@example.org", { ...base, amountWithTax: "$214.00", card: "Visa ending 4242" });
     expect(e.kind).toBe("renewal_notice");
-    expect(e.replyTo).toBe("support@getedgefront.com");
-    expect(e.subject).toBe("Your EdgeFront Premium annual plan renews on Dec 4, 2027");
+    expect(e.replyTo).toBe("support@soraventiq.com");
+    expect(e.subject).toBe("Your Soraventiq Premium annual plan renews on Dec 4, 2027");
     expect(e.text).toBe([
       "Hi,", "",
-      "Your EdgeFront Premium annual plan renews automatically on Dec 4, 2027. On that date we'll charge $200.00 plus applicable tax ($214.00 including tax) to your Visa ending 4242, unless you cancel before then.", "",
-      "To cancel or change plans: sign in and go to Account → Manage billing: https://getedgefront.com/account. If you cancel, you keep Premium until Dec 4, 2027 and won't be charged again.", "",
-      "Questions? Reply to this email or write to support@getedgefront.com.", "",
-      "EdgeFront · Terms: https://getedgefront.com/terms · Refund & Cancellation Policy: https://getedgefront.com/refund", "",
+      "Your Soraventiq Premium annual plan renews automatically on Dec 4, 2027. On that date we'll charge $200.00 plus applicable tax ($214.00 including tax) to your Visa ending 4242, unless you cancel before then.", "",
+      "To cancel or change plans: sign in and go to Account → Manage billing: https://soraventiq.com/account. If you cancel, you keep Premium until Dec 4, 2027 and won't be charged again.", "",
+      "Questions? Reply to this email or write to support@soraventiq.com.", "",
+      "Soraventiq · Terms: https://soraventiq.com/terms · Refund & Cancellation Policy: https://soraventiq.com/refund", "",
       "You're receiving this because you have an annual subscription. It's a required notice, so there is no unsubscribe link.",
     ].join("\n"));
-    expect(e.html).toContain("<strong>EdgeFront Premium annual plan renews automatically on Dec 4, 2027</strong>");
-    expect(e.html).toContain('href="https://getedgefront.com/account"');
-    expect(e.html).toContain('href="https://getedgefront.com/refund"');
-    expect(e.html).toContain('href="mailto:support@getedgefront.com"');
+    expect(e.html).toContain("<strong>Soraventiq Premium annual plan renews automatically on Dec 4, 2027</strong>");
+    expect(e.html).toContain('href="https://soraventiq.com/account"');
+    expect(e.html).toContain('href="https://soraventiq.com/refund"');
+    expect(e.html).toContain('href="mailto:support@soraventiq.com"');
   });
   it("without the card or the taxed total: no guess", () => {
     const e = renewalNotice("a@example.org", { ...base, amountWithTax: null, card: null });

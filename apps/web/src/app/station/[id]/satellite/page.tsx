@@ -6,6 +6,7 @@ import { SatelliteSection } from "@/components/station/SatelliteSection";
 import { SeaBreezeSection } from "@/components/station/SeaBreezeSection";
 import { WaterReadings } from "@/components/station/WaterReadings";
 import { getStation } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import { isCoastal } from "@/lib/station-tabs";
 
 import { TabMain, tabMetadata } from "../tab";
@@ -30,7 +31,7 @@ export default async function SatellitePage({ params }: PageProps<"/station/[id]
 async function Satellite({ sid }: { sid: string }) {
   const st = await getStation(sid);
   if (!st.ok && st.notFound) notFound();
-  if (!st.ok) return <UpstreamDown what="The EdgeFront API" />;
+  if (!st.ok) return <UpstreamDown what={`The ${BRAND_NAME} API`} />;
   const tz = st.data.station.tz;
   return (
     <>

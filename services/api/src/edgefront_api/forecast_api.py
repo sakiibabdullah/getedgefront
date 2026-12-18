@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from edgefront_api import schemas as s
 from edgefront_api import services
+from edgefront_core.brand import BRAND_NAME
 from edgefront_core.climate import climate_date, climate_day_bounds, standard_offset
 from edgefront_core.forecast_stats import (
     MIN_DAYS,
@@ -42,7 +43,7 @@ from edgefront_core.sun import sunrise_local_minutes
 from edgefront_core.timeutil import as_utc
 
 LABELS = {"hrrr": "HRRR", "nws": "NWS forecast"}
-NBM_LABEL = "NBM model probability, computed by EdgeFront from NBM percentiles"
+NBM_LABEL = f"NBM model probability, computed by {BRAND_NAME} from NBM percentiles"
 NBM_CAVEAT = "NBM daytime 12-hour max, not the midnight-to-midnight climate-day high."
 NBM_METHOD = (
     "A distribution through NBM's 10th/25th/50th/75th/90th percentiles (straight lines between "
@@ -305,8 +306,8 @@ def rise_left(session: Session, st: Station, now: datetime) -> s.RiseResponse:
         ),
         note=(
             "Model guidance: the highest value each model still has for today, minus the high so "
-            "far. Not a forecast by EdgeFront. Typical time from the NWS climate reports of this "
-            "month (local standard time)."
+            f"far. Not a forecast by {BRAND_NAME}. Typical time from the NWS climate reports of "
+            "this month (local standard time)."
         ),
     )
 

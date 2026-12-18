@@ -1,6 +1,6 @@
 # Personal data inventory (v2 Phase 7: accounts)
 
-An engineering record of what personal data EdgeFront stores, where, why and for how long, for
+An engineering record of what personal data Soraventiq stores, where, why and for how long, for
 whoever drafts the privacy policy (Q31). **This is not the privacy policy and contains no legal
 text.** Update it whenever a phase adds or changes personal data.
 
@@ -103,18 +103,18 @@ except the one-time email links, which are spent on use).
 - **Merchant of record:** since 2026-11-27 (owner decision), payments use Stripe **Managed
   Payments**. Stripe sells the Premium subscription **through Link** as the merchant of record:
   Checkout says "By subscribing, you agree to Link's Terms and Privacy Policy and authorize Link
-  to charge you … This subscription is provided by EdgeFront in accordance with their terms.
+  to charge you … This subscription is provided by Soraventiq in accordance with their terms.
   Sold through Link". Card statements read `LINK.COM* EDGEFRONT`; receipts and invoices come
   from Link. The Terms and Privacy Policy need to reflect this (who sells, who charges, who
   handles refunds, disputes and payment support, and that Link/Stripe receives the customer's
   payment and billing data as an independent party).
 - **Sales tax** is calculated and collected by Stripe/Link on top of the price, from the billing
-  address; EdgeFront doesn't collect or file sales tax.
-- **Refunds:** Stripe may refund within 60 days in certain cases, and without EdgeFront's approval
-  if EdgeFront doesn't answer an escalation within 48 hours; regional cooling-off periods apply
-  where required. EdgeFront can also refund.
+  address; Soraventiq doesn't collect or file sales tax.
+- **Refunds:** Stripe may refund within 60 days in certain cases, and without Soraventiq's approval
+  if Soraventiq doesn't answer an escalation within 48 hours; regional cooling-off periods apply
+  where required. Soraventiq can also refund.
 - **Account deletion** cancels the subscription immediately at Stripe; Stripe keeps the customer,
   invoices and payment records.
-- **Trial:** 7 days, card required, one per account; Stripe's and EdgeFront's reminder emails.
+- **Trial:** 7 days, card required, one per account; Stripe's and Soraventiq's reminder emails.
 - The delete-account copy on `/account` was already flagged for review in Phase 7.
 

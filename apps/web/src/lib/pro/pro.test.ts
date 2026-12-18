@@ -84,7 +84,7 @@ describe("CSV downloads", () => {
   it("one # line (station, data, time, sources), a header row, CRLF rows", () => {
     const csv = toCsv(DATASETS.metars!, { reports: [{ observed_at: "2027-01-01T00:53:00Z", report_type: "METAR", temp_c: -1.1, temp_f: 30, raw_text: "KDFW 010053Z 18012KT 10SM CLR M01/M07 A3007" }] }, { stationId: "KDFW", params: new URLSearchParams("hours=168"), generatedAt: new Date("2027-01-01T01:00:00Z") });
     const lines = csv.split("\r\n");
-    expect(lines[0]).toBe("# EdgeFront export: KDFW, METAR and SPECI reports, last 168 hours, newest first. Generated 2027-01-01T01:00:00.000Z. Sources: NOAA Aviation Weather Center (U.S. government data, public domain).");
+    expect(lines[0]).toBe("# Soraventiq export: KDFW, METAR and SPECI reports, last 168 hours, newest first. Generated 2027-01-01T01:00:00.000Z. Sources: NOAA Aviation Weather Center (U.S. government data, public domain).");
     expect(lines[1]!.split(",").slice(0, 4)).toEqual(["observed_at", "report_type", "temp_c", "temp_f"]);
     expect(lines[2]).toMatch(/^2027-01-01T00:53:00Z,METAR,-1.1,30,/);
     expect(lines[2]).toMatch(/,KDFW 010053Z 18012KT 10SM CLR M01\/M07 A3007$/);

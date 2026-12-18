@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import registry from "@/generated/stations.json";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL } from "@/lib/brand";
 
 /** Every public page (Phase 11 B7). Stations come from the registry (data/stations.yaml, copied at
  * build time), so the sitemap never depends on the API being up. */

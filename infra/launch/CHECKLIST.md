@@ -21,7 +21,7 @@ The order to work through the guides is in [README.md](README.md).
 
 | Item | Owner | When | Status |
 |---|---|---|---|
-| Stripe live: payment methods (cards, Apple Pay, Google Pay, Link only) | Claude (script) + you (run) | launch day | `stripe-setup.mjs --live` prints what it turned off |
+| Stripe live: payment methods (cards, Apple Pay, Google Pay, Link only) | you | launch day | set by hand in the Dashboard (the script is test mode only) |
 | Stripe: "Email me for approval" refund handling; support email checked daily | you | before A3 | [stripe-live.md](stripe-live.md) |
 | Stripe: emails about failing webhook endpoints are on | you | before launch | [monitoring.md](monitoring.md) § Stripe |
 | **Annual renewal notice (Florida Stat. 501.165(2)(b)): required before the annual plan goes live.** `CRON_SECRET` on web + worker (same value), `WEB_URL` on worker; worker log shows a daily `renewal notices` line with `failed: 0` | Claude (built, tested in CI) + you (variables) | before the annual plan is offered live | [stripe-live.md](stripe-live.md) step 6.9; first log line seen on ______ |

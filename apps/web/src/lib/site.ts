@@ -1,10 +1,4 @@
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://getedgefront.com").replace(
-  /\/+$/,
-  "",
-);
-
-/** The public support address (legal pages, emails). */
-export const SUPPORT_EMAIL = "support@getedgefront.com";
+import { BRAND_NAME, SITE_URL } from "./brand";
 
 /**
  * Per-page metadata (Phase 11 B7): one place for the title, description, canonical URL and the
@@ -20,10 +14,10 @@ export function pageMeta(p: {
   const og =
     p.defaultImage === false
       ? {}
-      : { images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "EdgeFront" }] };
+      : { images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: BRAND_NAME }] };
   const tw = p.defaultImage === false ? {} : { images: ["/opengraph-image.png"] };
   const url = `${SITE_URL}${p.path === "/" ? "/" : p.path}`;
-  const full = p.path === "/" ? p.title : `${p.title} | EdgeFront`;
+  const full = p.path === "/" ? p.title : `${p.title} | ${BRAND_NAME}`;
   return {
     title: p.path === "/" ? { absolute: p.title } : p.title,
     description: p.description,
@@ -33,7 +27,7 @@ export function pageMeta(p: {
       description: p.description,
       url,
       type: "website" as const,
-      siteName: "EdgeFront",
+      siteName: BRAND_NAME,
       // A page's own openGraph replaces the site-wide one, image included, so the default share
       // image is named here (an image named here would also hide a segment's own image file).
       ...og,

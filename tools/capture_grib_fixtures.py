@@ -3,7 +3,7 @@
     uv run python tools/capture_grib_fixtures.py 2026112506
 
 For each model, two steps (0 and one forecast step) of exactly the messages the ingest uses
-are downloaded by byte range (EdgeFront User-Agent), cropped to a CONUS box that holds every
+are downloaded by byte range (Soraventiq User-Agent), cropped to a CONUS box that holds every
 registry station (lat 24..50, lon -125..-66) with eccodes, and written as one GRIB2 file per
 step plus an index in the upstream's own format with offsets rewritten for the cropped file.
 
@@ -150,7 +150,7 @@ def main() -> None:
     readme.write_text(
         "# Fixtures: grib\n\n"
         "Real GFS (NOAA open data on AWS) and ECMWF open-data IFS / AIFS messages (CC BY 4.0, "
-        "© ECMWF), downloaded by byte range with the EdgeFront User-Agent, then **cropped** to "
+        "© ECMWF), downloaded by byte range with the Soraventiq User-Agent, then **cropped** to "
         f"lat {BOX[0]}..{BOX[1]}, lon {BOX[2]}..{BOX[3]} with eccodes "
         "(`tools/capture_grib_fixtures.py`). Only the messages the ingest reads are kept. "
         "ECMWF CCSDS packing is re-packed as simple packing; GFS keeps its packing type. "

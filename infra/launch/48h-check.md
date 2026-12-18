@@ -6,7 +6,7 @@ minutes. Anything red: note the time and send it to me.
 | What | Where | Healthy |
 |---|---|---|
 | Uptime alerts | UptimeRobot dashboard (and your email/app) | all 4 monitors up; no "down" alerts, or only short ones you understand |
-| Data freshness | <https://getedgefront.com/api/health/freshness> and <https://getedgefront.com/status> | `"status":"ok"`; every row OK (a model can lag a run; the 5-minute row OK) |
+| Data freshness | <https://soraventiq.com/api/health/freshness> and <https://soraventiq.com/status> | `"status":"ok"`; every row OK (a model can lag a run; the 5-minute row OK) |
 | Stripe webhooks | Stripe (live) → **Developers → Webhooks** → the endpoint → **Event deliveries** | every delivery 2xx; no "failing endpoint" email |
 | Sign-ups and trials | Stripe → **Subscriptions** (trials) and **Customers**; Railway → web logs, search `account deleted` / errors | numbers look plausible; no checkout errors (`checkout session failed`) |
 | Error logs | Railway → **web**, **api**, **worker** → Logs, filter `"level":"ERROR"` | none, or only known upstream blips (e.g. an NWS 503 that recovered) |
@@ -16,7 +16,7 @@ minutes. Anything red: note the time and send it to me.
 | Backups | Railway → **backup** → latest run (after 07:30 UTC) | ends with `backup complete`; no "backup failed" email |
 
 At +48 h also: the 5-minute coverage for the launch window,
-<https://getedgefront.com/api/status/hf-coverage?hours=48> (per station: readings, gaps, delay).
+<https://soraventiq.com/api/status/hf-coverage?hours=48> (per station: readings, gaps, delay).
 
 ## Who to contact when a provider breaks
 

@@ -286,7 +286,7 @@ class StationCoverage:
     expected: int  # 5-minute slots in the window
     readings: int
     gaps: list[CoverageGap]
-    ingested: StageStats  # observation → stored in EdgeFront (live rows only)
+    ingested: StageStats  # observation → stored in Soraventiq (live rows only)
 
 
 def coverage_report(
