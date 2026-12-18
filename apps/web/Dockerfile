@@ -13,6 +13,9 @@ COPY apps/web apps/web
 # stations (generateStaticParams + the 404 check), neighbours (v3 Phase 12), venue mapping, sea-breeze table (v3 Phase 16).
 COPY data/stations.yaml data/nearby.yaml data/venues.json data/sea_breeze.json data/
 ENV NEXT_TELEMETRY_DISABLED=1
+# Canonical links and the sitemap are fixed at build time: Railway passes the service variable in
+# only when it is declared here. Unset: the default in src/lib/brand.ts.
+ARG NEXT_PUBLIC_SITE_URL
 RUN pnpm --filter @edgefront/web build
 
 FROM node:24.22.2-bookworm-slim AS run

@@ -1,6 +1,7 @@
 "use client";
 
 import { CsvDownload } from "@/components/CsvDownload";
+import { BRAND_NAME } from "@/lib/brand";
 import { Fragment, useState } from "react";
 
 import { formatLocalWithZone, formatShortDate, formatZulu, hhmmTo12h } from "@/lib/time";
@@ -65,7 +66,7 @@ export function DailySummaries({
 
       {failed || data === null ? (
         <div className="p-5">
-          <UpstreamDown what="The EdgeFront API" />
+          <UpstreamDown what={`The ${BRAND_NAME} API`} />
         </div>
       ) : data.status === "none_available" ? (
         <div className="p-5">

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from edgefront_core.brand import BRAND_NAME
 from edgefront_core.model_catalog import MODELS
 from edgefront_core.settings import Settings
 
@@ -63,7 +64,7 @@ def known_sources(settings: Settings) -> list[SourceInfo]:
             "NWS National Blend of Models", 1_800,
         ),
         SourceInfo(  # v3 Phase 14: every 30 min, from stored forecasts (no upstream)
-            "forecast_archive", "Forecast history (for model accuracy)", "EdgeFront", 1_800,
+            "forecast_archive", "Forecast history (for model accuracy)", BRAND_NAME, 1_800,
         ),
-        SourceInfo("worker", "Ingest worker", "EdgeFront", settings.heartbeat_seconds),
+        SourceInfo("worker", "Ingest worker", BRAND_NAME, settings.heartbeat_seconds),
     ]  # fmt: skip

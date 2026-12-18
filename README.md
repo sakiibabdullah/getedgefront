@@ -1,4 +1,7 @@
-# EdgeFront
+# Soraventiq
+
+Formerly EdgeFront (getedgefront.com); renamed in December 2026. Package, database and bucket names
+still say `edgefront` on purpose.
 
 Observed weather at the U.S. stations weather markets settle on. **Read [CONTEXT.md](CONTEXT.md) first.**
 

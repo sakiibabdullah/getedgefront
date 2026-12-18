@@ -11,6 +11,7 @@ import { Pool } from "pg";
 import { sqlStore } from "@/lib/billing/store";
 import { getStripe } from "@/lib/billing/stripe";
 import { billingSummary } from "@/lib/billing/summary";
+import { BRAND_DOMAIN, BRAND_NAME, LEGACY_ORIGINS } from "@/lib/brand";
 import { logJson } from "@/lib/deploy";
 import { sharedSqlite } from "@/lib/sqlite";
 
@@ -20,7 +21,7 @@ import { PASSWORD_MAX, PASSWORD_MESSAGES, PASSWORD_MIN, passwordProblem } from "
 import * as T from "./templates";
 
 /**
- * Better Auth for EdgeFront (v2 Phase 7). Tables live in Postgres schema `auth`, created by
+ * Better Auth (v2 Phase 7). Tables live in Postgres schema `auth`, created by
  * Alembic migration 0007 (never by Better Auth's CLI). Locally (SQLite, owner rule: no local
  * Postgres) the same tables sit in the dev SQLite file shared with the API.
  */
@@ -56,8 +57,8 @@ export function siteUrl(): string {
 export function trustedOrigins(): string[] {
   const list = [
     "http://localhost:3000",
-    "https://getedgefront.com",
-    "https://www.getedgefront.com",
+    `https://${BRAND_DOMAIN}`,
+    ...LEGACY_ORIGINS, // until the old domain is retired (rebrand 2026-12-18)
     siteUrl(),
   ];
   if (process.env.RAILWAY_PUBLIC_DOMAIN) list.push(`https://${process.env.RAILWAY_PUBLIC_DOMAIN}`);
@@ -234,7 +235,7 @@ function build() {
   }
 
   return betterAuth({
-    appName: "EdgeFront",
+    appName: BRAND_NAME,
     baseURL: siteUrl(),
     secret: process.env.BETTER_AUTH_SECRET,
     database: database(),

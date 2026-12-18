@@ -1,7 +1,7 @@
 [project]
 name = "edgefront"
 version = "0.1.0"
-description = "EdgeFront monorepo (uv workspace root)"
+description = "Soraventiq monorepo (uv workspace root)"
 requires-python = ">=3.12,<3.13"
 dependencies = []
 

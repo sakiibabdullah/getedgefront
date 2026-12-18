@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/lib/brand";
 import { formatLocalTime, formatLocalWithZone } from "@/lib/time";
 import type { ForecastResponse } from "@/lib/types";
 
@@ -115,8 +116,8 @@ export function ForecastCard({
         )}
         <div className="border-t border-hairline pt-3 text-xs text-muted-2">
           Shown as published by the NWS
-          {fc?.fetched_at ? <RelativeAge iso={fc.fetched_at} prefix=" · received " /> : null}.
-          EdgeFront does not make forecasts.{" "}
+          {fc?.fetched_at ? <RelativeAge iso={fc.fetched_at} prefix=" · received " /> : null}.{" "}
+          {BRAND_NAME} does not make forecasts.{" "}
           {fc?.weather_gov_url ? (
             <a href={fc.weather_gov_url}>Full forecast on weather.gov</a>
           ) : null}

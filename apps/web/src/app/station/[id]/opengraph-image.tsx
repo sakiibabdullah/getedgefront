@@ -1,10 +1,11 @@
 import { ImageResponse } from "next/og";
 
 import registry from "@/generated/stations.json";
+import { BRAND_NAME } from "@/lib/brand";
 
-/** Per-station share image (Phase 11 B7): the EdgeFront mark, the station's ID and name. Static,
+/** Per-station share image (Phase 11 B7): the Soraventiq mark, the station's ID and name. Static,
  * built once per station: never a live value. */
-export const alt = "EdgeFront station page";
+export const alt = `${BRAND_NAME} station page`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -27,7 +28,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
               <path d="M7 14.6 L10.6 10.2 L12.4 15.2 Z M15.2 7.4 L19.4 3.6 L19.8 8.6 Z M23.4 11.2 L28 8.8 L26.8 14 Z" fill="#fff" />
             </g>
           </svg>
-          <span style={{ fontSize: 40, fontWeight: 700, color: "#0A6E69" }}>EdgeFront</span>
+          <span style={{ fontSize: 40, fontWeight: 700, color: "#0A6E69" }}>{BRAND_NAME}</span>
         </div>
         <span style={{ fontSize: 150, fontWeight: 700, letterSpacing: "-0.03em", marginTop: 40, lineHeight: 1 }}>{st ? st.id : id.toUpperCase()}</span>
         <span style={{ fontSize: 52, marginTop: 18, color: "#2B3836" }}>{name}</span>

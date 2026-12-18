@@ -115,7 +115,7 @@ describe("Checkout Session parameters", () => {
     customerId: "cus_1",
     userId: "u1",
     priceId: "price_premium",
-    siteUrl: "https://getedgefront.com",
+    siteUrl: "https://soraventiq.com",
     taxEnabled: false,
   };
   it("first time: 7-day trial, card always collected, our customer, our URLs", () => {
@@ -126,8 +126,8 @@ describe("Checkout Session parameters", () => {
       client_reference_id: "u1",
       line_items: [{ price: "price_premium", quantity: 1 }],
       payment_method_collection: "always",
-      success_url: "https://getedgefront.com/account?checkout=success",
-      cancel_url: "https://getedgefront.com/pricing?checkout=cancelled",
+      success_url: "https://soraventiq.com/account?checkout=success",
+      cancel_url: "https://soraventiq.com/pricing?checkout=cancelled",
       automatic_tax: { enabled: false },
       subscription_data: {
         trial_period_days: 7,
@@ -142,7 +142,7 @@ describe("Checkout Session parameters", () => {
     const p = checkoutSessionParams({ ...base, withTrial: false });
     expect(p.subscription_data).toEqual({ metadata: { user_id: "u1" } });
   });
-  it("EdgeFront sells by default: Managed Payments explicitly off (accounts may default it on)", () => {
+  it("Soraventiq sells by default: Managed Payments explicitly off (accounts may default it on)", () => {
     const p = checkoutSessionParams({ ...base, withTrial: true });
     expect(p.managed_payments).toEqual({ enabled: false });
     expect(p.automatic_tax).toEqual({ enabled: false });
@@ -338,6 +338,21 @@ describe("webhook handling", () => {
     expect(m.subs.get("sub_1")!.eventId).toBe("evt_a");
     expect(await handleEvent(e, deps)).toEqual({ result: "duplicate" });
     expect(fetches).toBe(1);
+  });
+
+  it("the same event through two endpoints (old and new domain) acts once: one email", async () => {
+    const m = memoryStore();
+    m.customers.set("u1", { stripeCustomerId: "cus_1", trialUsedAt: null });
+    let emails = 0;
+    const deps = {
+      store: m.store,
+      fetchSubscription: async () => stripeSub({ status: "trialing" }),
+      onTrialWillEnd: async () => void emails++,
+    };
+    const e = () => event("customer.subscription.trial_will_end", { id: "sub_1" }, "evt_two");
+    expect(await handleEvent(e(), deps)).toMatchObject({ result: "mirrored" });
+    expect(await handleEvent(e(), deps)).toEqual({ result: "duplicate" });
+    expect(emails).toBe(1);
   });
 
   it("out of order: a late 'created' event can't undo a newer state", async () => {

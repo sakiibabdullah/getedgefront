@@ -126,8 +126,8 @@ test.describe("billing", () => {
     const end = (await fake(request, email)).subscriptions[0]! as unknown as { items: { data: { current_period_end: number }[] } };
     const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(end.items.data[0]!.current_period_end * 1000));
     const mail = notices()[0]!;
-    expect(mail.subject).toBe(`Your EdgeFront Premium annual plan renews on ${day}`);
-    expect(mail.text).toContain(`Your EdgeFront Premium annual plan renews automatically on ${day}. On that date we'll charge $200.00 plus applicable tax to your Visa ending 4242, unless you cancel before then.`);
+    expect(mail.subject).toBe(`Your Soraventiq Premium annual plan renews on ${day}`);
+    expect(mail.text).toContain(`Your Soraventiq Premium annual plan renews automatically on ${day}. On that date we'll charge $200.00 plus applicable tax to your Visa ending 4242, unless you cancel before then.`);
     expect(mail.text).toContain("sign in and go to Account → Manage billing: http://localhost:3000/account.");
     expect(mail.text).toContain("It's a required notice, so there is no unsubscribe link.");
     // the next day's run sends nothing new for the same renewal
@@ -148,7 +148,7 @@ test.describe("billing", () => {
     await expect(card.getByText("CANCELLED", { exact: true })).toBeVisible();
     await expect(card).toContainText("Premium until");
     await expect(card).toContainText("until your trial ends");
-    // EdgeFront's own confirmation (Refund & Cancellation Policy), exactly once
+    // Soraventiq's own confirmation (Refund & Cancellation Policy), exactly once
     await expect.poll(() => mails(email, "subscription_cancelled").length).toBe(1);
     expect(mails(email, "subscription_cancelled")[0]!.text).toMatch(
       /Your Premium subscription is cancelled\. You keep Premium until \w{3} \d+, \d{4}\. You won't be charged again\./,

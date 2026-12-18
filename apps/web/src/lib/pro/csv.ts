@@ -5,6 +5,8 @@
  * credits, e.g. "public domain"), then a header row. RFC 4180: CRLF, quotes doubled. Text that
  * a spreadsheet would run as a formula (= + - @ at the start) gets a leading apostrophe.
  */
+import { BRAND_NAME } from "@/lib/brand";
+
 import { credit, ENDPOINTS } from "./routes";
 
 type Row = Record<string, unknown>;
@@ -86,7 +88,7 @@ export function toCsv(
     .map(credit)
     .map((s) => `${s.name} (${s.credit.replace(/\.$/, "")})`)
     .join("; ");
-  const head = `# EdgeFront export: ${meta.stationId}, ${dataset.label(meta.params)}. Generated ${meta.generatedAt.toISOString()}. Sources: ${sources}.`;
+  const head = `# ${BRAND_NAME} export: ${meta.stationId}, ${dataset.label(meta.params)}. Generated ${meta.generatedAt.toISOString()}. Sources: ${sources}.`;
   const lines = [
     head.replace(/\s+/g, " "), // a comment line, not a record: tools skip it whole (comment="#")
     dataset.columns.map((c) => cell(c.header)).join(","),

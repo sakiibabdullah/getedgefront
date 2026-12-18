@@ -104,12 +104,12 @@ def test_failed_backup_emails_the_operator_without_secrets(monkeypatch: pytest.M
     assert backup.alert_failure("x", post=post) is False  # not configured: nothing sent
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
     monkeypatch.setenv("ALERT_EMAIL", "ops@example.org")
-    monkeypatch.setenv("EMAIL_FROM", "EdgeFront <alerts@example.org>")
+    monkeypatch.setenv("EMAIL_FROM", "Soraventiq <alerts@example.org>")
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:SECRETPW@db.internal/railway")
     assert backup.alert_failure("pg_dump exited with code 1.", post=post) is True
     body = json.loads(sent[0].data)
     assert body["to"] == ["ops@example.org"]
-    assert body["subject"] == "[EdgeFront alert] Nightly database backup failed"
+    assert body["subject"] == "[Soraventiq alert] Nightly database backup failed"
     assert "SECRETPW" not in sent[0].data.decode()
 
 
@@ -153,7 +153,7 @@ def test_one_database_failing_does_not_stop_the_other(monkeypatch: pytest.Monkey
     monkeypatch.setattr(backup, "backup_one", one)
     monkeypatch.setattr(backup, "alert_failure", lambda summary, post=None: alerts.append(summary))
     assert backup.main() == 1
-    assert done == ["netflix/|b|(14, 8)"]  # same retention as EdgeFront's
+    assert done == ["netflix/|b|(14, 8)"]  # same retention as Soraventiq's
     assert alerts == ["edgefront: pg_dump exited with code 1."]
 
 

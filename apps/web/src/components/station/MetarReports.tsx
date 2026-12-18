@@ -1,6 +1,7 @@
 "use client";
 
 import { CsvDownload } from "@/components/CsvDownload";
+import { BRAND_NAME } from "@/lib/brand";
 import { useState } from "react";
 
 import { formatLocalTime, formatZulu } from "@/lib/time";
@@ -108,7 +109,7 @@ export function MetarReports({
 
       {failed || data === null ? (
         <div className="p-5">
-          <UpstreamDown what="The EdgeFront API" />
+          <UpstreamDown what={`The ${BRAND_NAME} API`} />
         </div>
       ) : reports.length === 0 ? (
         <div className="p-5">
@@ -195,8 +196,8 @@ export function MetarReports({
       )}
       <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#F7F8F6] px-5 py-3">
         <span className="text-xs text-muted-2">
-          Reports exactly as transmitted. Decoded view is EdgeFront&apos;s reading of the same text;
-          wind in knots.
+          Reports exactly as transmitted. Decoded view is {BRAND_NAME}&apos;s reading of the same
+          text; wind in knots.
           {hasCor
             ? " COR = corrected report; it replaces the earlier report for the same time."
             : ""}

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageShell } from "@/components/Chrome";
 import { NetflixTop10 } from "@/components/services/NetflixTop10";
 import { Skeleton } from "@/components/states";
+import { BRAND_NAME } from "@/lib/brand";
 import { pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -30,7 +31,7 @@ export default function NetflixTop10Page() {
           <NetflixTop10 />
         </Suspense>
         <p className="text-[12px] text-muted-2" data-testid="netflix-disclaimer">
-          EdgeFront is not affiliated with, endorsed or sponsored by Netflix. &quot;Netflix&quot; is used only to describe the data. Titles and ranks only, no Netflix artwork. Data only, not trading advice.
+          {BRAND_NAME} is not affiliated with, endorsed or sponsored by Netflix. &quot;Netflix&quot; is used only to describe the data. Titles and ranks only, no Netflix artwork. Data only, not trading advice.
         </p>
       </main>
     </PageShell>

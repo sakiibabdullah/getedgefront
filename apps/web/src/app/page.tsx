@@ -8,10 +8,11 @@ import { StationSearch } from "@/components/StationSearch";
 import { StatusStrip } from "@/components/StatusStrip";
 import { Skeleton, UpstreamDown } from "@/components/states";
 import { getFeed, getStations, getStatus } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import { pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
-  title: "EdgeFront — observed weather at the stations weather markets settle on",
+  title: `${BRAND_NAME} — observed weather at the stations weather markets settle on`,
   description:
     "Hourly METARs, NWS daily climate reports and ASOS daily summaries, and NWS forecasts for the U.S. stations that Kalshi, Polymarket and Robinhood weather markets use, each with its source and time stamp.",
   path: "/",
@@ -98,7 +99,7 @@ async function BoardSection() {
     return (
       <section className="flex min-w-0 flex-[999_1_760px] flex-col gap-3">
         <h2 className="font-display text-[22px] font-semibold">Settlement stations</h2>
-        <UpstreamDown what="The EdgeFront API" />
+        <UpstreamDown what={`The ${BRAND_NAME} API`} />
       </section>
     );
   }

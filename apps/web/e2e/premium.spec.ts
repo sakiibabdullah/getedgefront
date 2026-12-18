@@ -1331,8 +1331,8 @@ test.describe("station tabs (owner 2026-12-09)", () => {
       for (const t of TABS) {
         await page.goto(`/station/KLAX${t.slug}`);
         const label = t.name;
-        await expect(page).toHaveTitle(t.slug ? `KLAX ${label} | EdgeFront` : /^KLAX Los Angeles Intl — live METAR/);
-        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://getedgefront.com/station/KLAX${t.slug}`);
+        await expect(page).toHaveTitle(t.slug ? `KLAX ${label} | Soraventiq` : /^KLAX Los Angeles Intl — live METAR/);
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://soraventiq.com/station/KLAX${t.slug}`);
         await expect(page.getByRole("heading", { level: 1, name: "KLAX" })).toBeVisible();
         const nav = page.getByRole("navigation", { name: "Station sections" });
         await expect(nav.getByRole("link")).toHaveCount(8);
@@ -1408,10 +1408,10 @@ test.describe("station tabs (owner 2026-12-09)", () => {
     expect(r.status()).toBe(308);
     expect(r.headers()["location"]).toMatch(/\/station\/KLAX\/forecasts$/);
     await page.goto("/station/KDFW/satellite");
-    await expect(page).toHaveTitle("KDFW Satellite | EdgeFront");
+    await expect(page).toHaveTitle("KDFW Satellite | Soraventiq");
     await expect(page.getByRole("navigation", { name: "Station sections" }).getByRole("link", { name: /^Satellite( PREMIUM)?$/ })).toHaveAttribute("aria-current", "page");
     await page.goto("/station/KORD/satellite");
-    await expect(page).toHaveTitle("KORD Satellite & lake | EdgeFront");
+    await expect(page).toHaveTitle("KORD Satellite & lake | Soraventiq");
     const sm = await (await request.get("/sitemap.xml")).text();
     expect(sm.match(/\/station\/K[A-Z0-9]{3}</g)?.length).toBe(28);
     expect(sm).not.toMatch(/\/station\/K[A-Z0-9]{3}\/(observations|forecasts|nearby|climate|rain|satellite)/);
@@ -1878,12 +1878,12 @@ test.describe("Other services · Netflix Top 10", () => {
         await expect(btn).toBeFocused();
       }
       await page.goto("/services/netflix-top10");
-      await expect(page).toHaveTitle("Netflix Top 10 · US daily | EdgeFront");
+      await expect(page).toHaveTitle("Netflix Top 10 · US daily | Soraventiq");
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
       await expect(page.getByRole("heading", { level: 1, name: "Netflix Top 10 · US daily" })).toBeVisible();
       await expect(page.getByTestId("netflix-locked")).toContainText("Daily Netflix Top 10 tracking");
       await expect(page.getByTestId("netflix-picker").getByRole("button", { name: "Previous day" })).toBeDisabled();
-      await expect(page.getByTestId("netflix-disclaimer")).toHaveText(/^EdgeFront is not affiliated with, endorsed or sponsored by Netflix\./);
+      await expect(page.getByTestId("netflix-disclaimer")).toHaveText(/^Soraventiq is not affiliated with, endorsed or sponsored by Netflix\./);
       expect(urls.filter((u) => u.includes("/api/premium/"))).toEqual([]);
       for (const r of NF_ROUTES) {
         const res = await api.get(r);
@@ -1970,7 +1970,7 @@ test.describe("Other services · Netflix Top 10", () => {
     await userIn(page, info, "trialing");
     await page.request.get("http://localhost:4477/__down?on=1");
     try {
-      await page.goto(`/services/netflix-top10?date=${etDay(9)}`); // a day no other test loads
+      await page.goto(`/services/netflix-top10?date=${etDay(15)}`); // older than the 10 saved days: no other test (or week view) loads it, so it is never cached
       await expect(page.getByTestId("netflix-unavailable")).toHaveText(/^Netflix data is temporarily unavailable\. Last successful capture: \w{3}, \w{3} \d+, \d{1,2}:\d{2} [AP]M ET\.$/);
       await expect(page.getByTestId("netflix-disclaimer")).toBeVisible();
     } finally {

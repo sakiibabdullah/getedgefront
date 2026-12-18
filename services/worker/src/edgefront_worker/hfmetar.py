@@ -36,6 +36,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from edgefront_core.alert_email import AlertMailer
+from edgefront_core.brand import BRAND_NAME
 from edgefront_core.db import session_scope
 from edgefront_core.hf_store import SOURCE, HfReading, last_ingested_at, upsert_readings
 from edgefront_core.http import UpstreamError, get_with_retry
@@ -482,7 +483,7 @@ class HfmetarIngest:
             since = last_new.strftime("%H:%MZ") if last_new else "never"
             self.mailer.alert(
                 key, f"No new 5-minute readings for {minutes}+ minutes",
-                f"The LDM API /health is OK, but EdgeFront has stored no new 5-minute reading "
+                f"The LDM API /health is OK, but {BRAND_NAME} has stored no new 5-minute reading "
                 f"since {since}. Premium 5-minute data is going stale. Check the worker logs "
                 f"(source hfmetar) and the LDM file list.",
             )  # fmt: skip

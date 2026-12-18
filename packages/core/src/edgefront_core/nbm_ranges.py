@@ -1,4 +1,4 @@
-"""v3 Phase 14: chance of each 2 °F range, computed by EdgeFront from NBM NBP percentiles.
+"""v3 Phase 14: chance of each 2 °F range, computed by Soraventiq from NBM NBP percentiles.
 
 NBP gives five percentiles (10/25/50/75/90th) plus a mean and standard deviation for each
 12-hour max/min. We build one distribution from them:
@@ -9,7 +9,7 @@ NBP gives five percentiles (10/25/50/75/90th) plus a mean and standard deviation
 
 A reported value is a whole °F, so the range "66-67" is the chance the value is 66 or 67,
 i.e. the continuous value in [65.5, 67.5). The first and last ranges are open ("≤ 59", "≥ 76"),
-so the chances always sum to 100 %. Shown as "NBM model probability, computed by EdgeFront from
+so the chances always sum to 100 %. Shown as "NBM model probability, computed by Soraventiq from
 NBM percentiles". It is NBM's distribution, not ours, and never a recommendation.
 """
 

@@ -15,7 +15,8 @@
 	}
 }
 
-ldm.getedgefront.com {
+# Both names serve the same API. The old one goes once nothing uses it (infra/rebrand/ldm.md).
+ldm.soraventiq.com, ldm.getedgefront.com {
 	# Nothing legitimate sends a request body here (only GET/HEAD).
 	request_body {
 		max_size 1KB

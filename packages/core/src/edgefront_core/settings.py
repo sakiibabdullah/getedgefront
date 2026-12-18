@@ -8,6 +8,8 @@ from typing import Literal
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from edgefront_core.brand import USER_AGENT
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -17,7 +19,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://edgefront:edgefront@localhost:5432/edgefront"
 
-    # Used in the NWS/NOAA User-Agent. Owner must supply it before any upstream fetch (Q1).
+    # The operator's own address: required before any upstream fetch (Q1), never sent. The
+    # User-Agent names the public support address instead (brand.py, rebrand 2026-12-18).
     contact_email: str = ""
 
     metar_poll_seconds: int = 180
@@ -47,7 +50,7 @@ class Settings(BaseSettings):
     # v3 Phase 12: also fetch the reviewed neighbours (METAR + 5-minute). Needs data/nearby.yaml
     # `approved: true` as well; both off until the owner approves docs/nearby-review.md.
     nearby_ingest_enabled: bool = False
-    ldm_api_base_url: str = ""  # e.g. https://ldm.getedgefront.com
+    ldm_api_base_url: str = ""  # e.g. https://ldm.soraventiq.com
     madis_api_token: str = ""
     hf_poll_seconds: int = 60
     hf_max_files_per_run: int = 6  # newest first; a first-run backfill spreads over a few runs
@@ -78,7 +81,7 @@ class Settings(BaseSettings):
     @property
     def user_agent(self) -> str:
         """User-Agent for every NWS/NOAA request (CONTEXT.md §4)."""
-        return f"EdgeFront/1.0 (getedgefront.com; {self.contact_email})"
+        return USER_AGENT
 
 
 @lru_cache(maxsize=1)

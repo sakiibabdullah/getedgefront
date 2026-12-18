@@ -1,7 +1,7 @@
 [project]
 name = "edgefront-api"
 version = "0.1.0"
-description = "EdgeFront read-only JSON API (reads Postgres only; never contacts upstream)"
+description = "Soraventiq read-only JSON API (reads Postgres only; never contacts upstream)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "edgefront-core",

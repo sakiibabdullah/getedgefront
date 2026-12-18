@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Skeleton, UpstreamDown } from "@/components/states";
 import { Market, RainSection, TraceNote } from "@/components/station/RainSection";
 import { getStation } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 
 import { TabMain, tabMetadata } from "../tab";
 
@@ -25,7 +26,7 @@ export default async function RainPage({ params }: PageProps<"/station/[id]/rain
 async function Rain({ sid }: { sid: string }) {
   const st = await getStation(sid);
   if (!st.ok && st.notFound) notFound();
-  if (!st.ok) return <UpstreamDown what="The EdgeFront API" />;
+  if (!st.ok) return <UpstreamDown what={`The ${BRAND_NAME} API`} />;
   const s = st.data.station;
   return (
     <RainSection stationId={sid} city={s.city} tz={s.tz} stdOffsetMin={s.std_utc_offset_minutes} />

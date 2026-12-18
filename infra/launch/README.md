@@ -16,4 +16,4 @@ Work through them in this order. The gates and their evidence live in
 | 9 | [48h-check.md](48h-check.md) | What to look at +1 h, +24 h, +48 h after launch; who to call per provider | after launch |
 | 10 | [dmarc.md](dmarc.md) | DMARC from `p=none` to `p=quarantine` | after 2026-12-11 |
 
-Also here: `google-logo-120.png`, the EdgeFront mark for the Google Branding page (optional).
+Also here: `google-logo-120.png`, the Soraventiq mark for the Google Branding page (optional).

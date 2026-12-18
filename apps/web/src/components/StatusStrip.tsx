@@ -1,5 +1,6 @@
 "use client";
 
+import { BRAND_NAME } from "@/lib/brand";
 import { usePolling } from "@/lib/hooks";
 import { formatZulu } from "@/lib/time";
 import type { SourceStatus, StatusResponse } from "@/lib/types";
@@ -94,7 +95,7 @@ export function StatusStrip({ initial }: { initial: StatusResponse | null }) {
           </span>
           {data === null ? (
             <span className="text-[#F2B572]">
-              Status unavailable: the EdgeFront API is not responding.
+              Status unavailable: the {BRAND_NAME} API is not responding.
             </span>
           ) : (
             <>

@@ -32,7 +32,7 @@ def make(code: int = 200, boom: bool = False) -> tuple[AlertMailer, Clock, list[
         return Resp(code)
 
     return (
-        AlertMailer("re_test", "ops@example.org", "EdgeFront <a@example.org>", clock, post),
+        AlertMailer("re_test", "ops@example.org", "Soraventiq <a@example.org>", clock, post),
         clock,
         sent,
     )
@@ -50,10 +50,10 @@ def test_one_email_per_issue_per_hour_then_one_resolved() -> None:
     assert not m.resolved("source_metar", "METAR is working again")  # only once
     subjects = [s["json"]["subject"] for s in sent]
     assert subjects == [
-        "[EdgeFront alert] METAR is failing",
-        "[EdgeFront alert] CLI is failing",
-        "[EdgeFront alert] METAR is failing",
-        "[EdgeFront resolved] METAR is working again",
+        "[Soraventiq alert] METAR is failing",
+        "[Soraventiq alert] CLI is failing",
+        "[Soraventiq alert] METAR is failing",
+        "[Soraventiq resolved] METAR is working again",
     ]
     assert sent[0]["json"]["to"] == ["ops@example.org"]
     assert sent[0]["headers"]["Authorization"] == "Bearer re_test"

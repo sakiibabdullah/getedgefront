@@ -125,10 +125,10 @@ describe("initials", () => {
 
 describe("email templates", () => {
   it("escape HTML and carry the link in both versions", () => {
-    const url = 'https://getedgefront.com/x?a=1&b="2"';
+    const url = 'https://soraventiq.com/x?a=1&b="2"';
     const m = verifyEmail("a@example.org", url);
     expect(m.kind).toBe("verify");
-    expect(m.html).toContain("https://getedgefront.com/x?a=1&amp;b=&quot;2&quot;");
+    expect(m.html).toContain("https://soraventiq.com/x?a=1&amp;b=&quot;2&quot;");
     expect(m.html).not.toContain('b="2"');
     expect(m.text).toContain(url);
   });
@@ -147,14 +147,14 @@ describe("transactional email footer (Phase 11 B8)", () => {
   it("every email names the support address and links the Terms and Privacy Policy", async () => {
     const T = await import("./templates");
     for (const e of [
-      T.verifyEmail("a@example.org", "https://getedgefront.com/v?t=1"),
-      T.trialEnding("a@example.org", "Dec 5, 2026", "$21.40", "https://getedgefront.com/account"),
-      T.subscriptionCancelled("a@example.org", "Dec 5, 2026", "https://getedgefront.com/account"),
+      T.verifyEmail("a@example.org", "https://soraventiq.com/v?t=1"),
+      T.trialEnding("a@example.org", "Dec 5, 2026", "$21.40", "https://soraventiq.com/account"),
+      T.subscriptionCancelled("a@example.org", "Dec 5, 2026", "https://soraventiq.com/account"),
     ]) {
-      expect(e.html).toContain('href="mailto:support@getedgefront.com"');
-      expect(e.html).toContain('href="https://getedgefront.com/terms"');
-      expect(e.text).toContain("Questions: support@getedgefront.com");
-      expect(e.text).toContain("Terms: https://getedgefront.com/terms");
+      expect(e.html).toContain('href="mailto:support@soraventiq.com"');
+      expect(e.html).toContain('href="https://soraventiq.com/terms"');
+      expect(e.text).toContain("Questions: support@soraventiq.com");
+      expect(e.text).toContain("Terms: https://soraventiq.com/terms");
     }
   });
 });

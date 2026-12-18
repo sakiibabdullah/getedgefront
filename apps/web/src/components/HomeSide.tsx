@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/lib/brand";
 import { COVERAGE } from "@/lib/coverage";
 import Link from "next/link";
 
@@ -23,7 +24,7 @@ export function NewHighsFeed({ feed }: { feed: FeedResponse | null }) {
       </div>
       {feed === null ? (
         <div className="p-4">
-          <UpstreamDown what="The EdgeFront API" />
+          <UpstreamDown what={`The ${BRAND_NAME} API`} />
         </div>
       ) : feed.events.length === 0 ? (
         <div className="p-4">

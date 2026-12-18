@@ -6,12 +6,13 @@ import { PageShell } from "@/components/Chrome";
 import { PremiumPrice } from "@/components/billing/PremiumPrice";
 import { PremiumCta } from "@/components/billing/PremiumCta";
 import { TRIAL_REMINDER_DAYS } from "@/lib/billing/entitlement";
+import { BRAND_NAME } from "@/lib/brand";
 import { COVERAGE } from "@/lib/coverage";
 import { pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
   title: "Pricing",
-  description: `EdgeFront Free and Premium. Free needs no account; Premium adds ${COVERAGE.sentence.replace("5-minute data", "5-minute ASOS data")} and a live station map, with a 7-day free trial.`,
+  description: `${BRAND_NAME} Free and Premium. Free needs no account; Premium adds ${COVERAGE.sentence.replace("5-minute data", "5-minute ASOS data")} and a live station map, with a 7-day free trial.`,
   path: "/pricing",
 });
 
@@ -41,12 +42,12 @@ const FAQ: [string, string][] = [
     "METARs from the NOAA Aviation Weather Center; Daily Climate Reports, ASOS Daily Summaries and forecasts from the National Weather Service (some ASOS Daily Summaries via the Iowa Environmental Mesonet). Every value shows its source and time stamp. See Sources for details.",
   ],
   [
-    "Does EdgeFront give trading advice?",
-    "No. EdgeFront shows weather data as received. It does not forecast, rank models, show market prices or tell you what to trade.",
+    `Does ${BRAND_NAME} give trading advice?`,
+    `No. ${BRAND_NAME} shows weather data as received. It does not forecast, rank models, show market prices or tell you what to trade.`,
   ],
   [
     "Which value settles a market?",
-    "The venue's own rules decide outcomes, and venues name different sources (for example an NWS climate report or another provider). Always read the market's rules. EdgeFront's “high so far” is not a settlement value.",
+    `The venue's own rules decide outcomes, and venues name different sources (for example an NWS climate report or another provider). Always read the market's rules. ${BRAND_NAME}'s “high so far” is not a settlement value.`,
   ],
 ];
 

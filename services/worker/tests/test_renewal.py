@@ -44,10 +44,10 @@ def poster(status: int = 200, body: Any = OK, boom: Exception | None = None) -> 
 
 def test_calls_the_web_app_with_the_secret_and_returns_counts() -> None:
     post, mailer = poster(), Mailer()
-    job = RenewalNoticeJob("https://getedgefront.com/", SECRET, mailer, post)
+    job = RenewalNoticeJob("https://soraventiq.com/", SECRET, mailer, post)
     assert job() == OK
     (call,) = post.calls
-    assert call["url"] == "https://getedgefront.com/api/internal/renewal-notices"
+    assert call["url"] == "https://soraventiq.com/api/internal/renewal-notices"
     assert call["headers"]["Authorization"] == f"Bearer {SECRET}"
     assert mailer.alerts == []
     assert mailer.resolved_keys == ["renewal_notices"]
@@ -64,7 +64,7 @@ def test_calls_the_web_app_with_the_secret_and_returns_counts() -> None:
 )
 def test_problems_alert_the_operator_and_never_raise(post: Any, expect: str) -> None:
     mailer = Mailer()
-    RenewalNoticeJob("https://getedgefront.com", SECRET, mailer, post)()
+    RenewalNoticeJob("https://soraventiq.com", SECRET, mailer, post)()
     assert len(mailer.alerts) == 1
     assert expect in mailer.alerts[0]
     assert SECRET not in mailer.alerts[0]
@@ -72,16 +72,16 @@ def test_problems_alert_the_operator_and_never_raise(post: Any, expect: str) -> 
 
 def test_from_env_needs_https_url_and_a_long_secret() -> None:
     assert renewal_job_from_env(None, {}) is None
-    assert renewal_job_from_env(None, {"WEB_URL": "https://getedgefront.com"}) is None
+    assert renewal_job_from_env(None, {"WEB_URL": "https://soraventiq.com"}) is None
     assert (
-        renewal_job_from_env(None, {"WEB_URL": "http://getedgefront.com", "CRON_SECRET": SECRET})
+        renewal_job_from_env(None, {"WEB_URL": "http://soraventiq.com", "CRON_SECRET": SECRET})
         is None
     )
     assert (
-        renewal_job_from_env(None, {"WEB_URL": "https://getedgefront.com", "CRON_SECRET": "short"})
+        renewal_job_from_env(None, {"WEB_URL": "https://soraventiq.com", "CRON_SECRET": "short"})
         is None
     )
-    job = renewal_job_from_env(None, {"WEB_URL": "https://getedgefront.com", "CRON_SECRET": SECRET})
+    job = renewal_job_from_env(None, {"WEB_URL": "https://soraventiq.com", "CRON_SECRET": SECRET})
     assert job is not None
     assert job.url.endswith("/api/internal/renewal-notices")
     assert renewal_job_from_env(None, {"WEB_URL": "http://localhost:3000", "CRON_SECRET": SECRET})

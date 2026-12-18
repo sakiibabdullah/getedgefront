@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Skeleton, UpstreamDown } from "@/components/states";
 import { NearbyFree, NearbyStations } from "@/components/station/NearbyStations";
 import { getStation } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 
 import { TabMain, tabMetadata } from "../tab";
 
@@ -26,6 +27,6 @@ export default async function NearbyPage({ params }: PageProps<"/station/[id]/ne
 async function Loader({ sid }: { sid: string }) {
   const st = await getStation(sid);
   if (!st.ok && st.notFound) notFound();
-  if (!st.ok) return <UpstreamDown what="The EdgeFront API" />;
+  if (!st.ok) return <UpstreamDown what={`The ${BRAND_NAME} API`} />;
   return <NearbyStations stationId={sid} tz={st.data.station.tz} />;
 }

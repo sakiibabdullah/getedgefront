@@ -164,7 +164,7 @@ test.describe("search and sharing (Phase 11 B7)", () => {
       titles.add(title);
       descriptions.add(desc);
       const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
-      expect(canonical, path).toBe(`https://getedgefront.com${path === "/" ? "" : path}`); // Next drops the root's "/"
+      expect(canonical, path).toBe(`https://soraventiq.com${path === "/" ? "" : path}`); // Next drops the root's "/"
       expect(await meta('meta[property="og:title"]'), path).toBeTruthy();
       expect(await meta('meta[property="og:url"]'), path).toBe(canonical);
       expect(await meta('meta[property="og:image"]'), path).toMatch(/opengraph-image/);
@@ -187,7 +187,7 @@ test.describe("search and sharing (Phase 11 B7)", () => {
   test("sitemap: home, all 28 stations, map, pricing, sources, status and the legal pages", async ({ request, page }) => {
     test.skip(isPhone(page), "once is enough");
     const xml = await (await request.get("/sitemap.xml")).text();
-    const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!.replace("https://getedgefront.com", ""));
+    const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!.replace("https://soraventiq.com", ""));
     expect(urls.filter((u) => u.startsWith("/station/"))).toHaveLength(28);
     for (const p of ["/", "/map", "/pricing", "/sources", "/status", "/terms", "/privacy", "/refund"]) expect(urls).toContain(p);
     expect(urls.some((u) => /account|signin|api/.test(u))).toBe(false);

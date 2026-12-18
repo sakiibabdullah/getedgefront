@@ -57,7 +57,7 @@ def test_scheduler_has_all_jobs(monkeypatch: pytest.MonkeyPatch) -> None:
             "nbm_backfill",
         }
         # annual renewal notices (v3 Phase 17) only run with WEB_URL and CRON_SECRET set
-        monkeypatch.setenv("WEB_URL", "https://getedgefront.com")
+        monkeypatch.setenv("WEB_URL", "https://soraventiq.com")
         monkeypatch.setenv("CRON_SECRET", "c" * 40)
         assert "renewal_notices" in {j.id for j in build_scheduler().get_jobs()}
     finally:

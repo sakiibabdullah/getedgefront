@@ -33,41 +33,32 @@ must be an inbox you read every day.
 
 1. Live mode: **Settings → Business → Public details**.
 2. Set:
-   - **Support email:** `support@getedgefront.com` (must be the inbox you check daily: gate A4)
-   - **Support URL:** `https://getedgefront.com/refund`
-   - **Website:** `https://getedgefront.com`
-   - **Privacy policy:** `https://getedgefront.com/privacy`
-   - **Terms of service:** `https://getedgefront.com/terms`
+   - **Support email:** `support@soraventiq.com` (must be the inbox you check daily: gate A4)
+   - **Support URL:** `https://soraventiq.com/refund`
+   - **Website:** `https://soraventiq.com`
+   - **Privacy policy:** `https://soraventiq.com/privacy`
+   - **Terms of service:** `https://soraventiq.com/terms`
    - **Statement descriptor:** `GETEDGEFRONT.COM` (what appears on card statements)
-3. Save. The setup script (step 4) prints these back as a check.
+3. Save. After a change to the statement descriptor, update `STATEMENT_DESCRIPTOR_DISPLAY` in
+   `apps/web/src/lib/brand.ts`: the Terms and the Refund policy quote it.
 
-## 4. Run the setup script with the live key (this command only)
+## 4. Products, prices, portal and webhook (by hand)
 
-In **PowerShell** on your PC. The key is typed into your own window, kept only for these
-commands, then removed.
+`scripts/stripe-setup.mjs` refuses live keys (owner, 2026-12-18), so live mode is set up in the
+Dashboard. Use the test-mode setup as the model; every value is in
+[stripe-setup.md](../stripe-setup.md).
 
-```powershell
-cd D:\LooserGang\GetEdgeFront\apps\web
-$s = Read-Host "Live secret key (sk_live_...)" -AsSecureString
-$env:STRIPE_SECRET_KEY = [Runtime.InteropServices.Marshal]::PtrToStringAuth([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
-node scripts/stripe-setup.mjs --live --webhook-url https://getedgefront.com/api/stripe/webhook
-Remove-Item Env:STRIPE_SECRET_KEY; Remove-Variable s
-```
+- Product **Soraventiq Premium**, tax code `txcd_10000000`, with two tax-exclusive prices:
+  **$20.00 USD / month** and **$200.00 USD / year**.
+- **Customer Portal**: cancel at period end, no proration, no cancellation-reason question, update
+  card, invoice history, switching between the two prices, headline "Soraventiq: manage your
+  subscription", privacy and terms links, return link `https://soraventiq.com/account`.
+- **Webhook** `https://soraventiq.com/api/stripe/webhook`, API version `2026-11-18.endive`, with
+  the same 7 events as test.
+- **Payment methods**: cards, Apple Pay, Google Pay and Link only.
+- Check the public details from step 3.
 
-It creates or checks, and prints IDs only (never a secret):
-- product **EdgeFront Premium** (tax code `txcd_10000000`) and the **$20.00 USD / month,
-  tax-exclusive** price;
-- the **Customer Portal**: cancel at period end, no proration, no cancellation-reason question,
-  update card, invoice history, no plan switching;
-- the **webhook** `https://getedgefront.com/api/stripe/webhook` with the same 7 events as test;
-- the **3 Managed Payments payment-method configurations**: cards, Apple Pay, Google Pay and
-  Link only. It prints `turned off now: …` for each, and lists any method Stripe doesn't let the
-  API change (turn those off by hand: **Settings → Payment methods**);
-- the public details from step 3 (✓ or ⚠).
-
-Copy the printed `STRIPE_PRICE_ID` and `STRIPE_PORTAL_CONFIGURATION_ID`. Then get the webhook's
-signing secret: **Developers → Webhooks → `https://getedgefront.com/api/stripe/webhook` →
-Signing secret → Reveal**.
+Copy the two price IDs, the portal configuration ID and the webhook's signing secret for step 5.
 
 ## 5. Railway variables (web)
 
@@ -78,9 +69,9 @@ test values somewhere private (or keep them in your `.env`), for the rollback in
 |---|---|
 | `STRIPE_SECRET_KEY` | the live `sk_live_…` key |
 | `STRIPE_WEBHOOK_SECRET` | the live webhook's signing secret (step 4) |
-| `STRIPE_PRICE_ID` | printed by the script |
-| `STRIPE_PRICE_ID_ANNUAL` | printed by the script (v3 Phase 17) |
-| `STRIPE_PORTAL_CONFIGURATION_ID` | printed by the script |
+| `STRIPE_PRICE_ID` | the monthly price ID |
+| `STRIPE_PRICE_ID_ANNUAL` | the annual price ID |
+| `STRIPE_PORTAL_CONFIGURATION_ID` | the portal configuration ID (`bpc_…`) |
 | `STRIPE_MODE` | `live` |
 
 Set them all in one go (Railway's **Raw Editor** or before clicking **Deploy**), so the service
@@ -89,7 +80,7 @@ restarts once. Watch **Deployments**: the new one must turn green. If its logs s
 
 ## 6. Live test purchases (your own real card)
 
-1. In a private window, sign in to your own EdgeFront account → **Pricing** → **Start 7-day
+1. In a private window, sign in to your own Soraventiq account → **Pricing** → **Start 7-day
    free trial** → pay with your real card. Nothing is charged (7-day trial).
 2. Back on the site: the header badge shows **PREMIUM**, Account shows **FREE TRIAL** with the
    trial end date, a station page shows the 5-minute section.
@@ -102,8 +93,8 @@ restarts once. Watch **Deployments**: the new one must turn green. If its logs s
    **Pricing → Subscribe**: your card is charged $20 + tax now.
 6. **Refund it:** Stripe → **Payments** → the $20 payment → **Refund** (full). Then
    **Subscriptions** → the new subscription → **Cancel subscription → Immediately**.
-7. Within a minute, EdgeFront's Account page shows the **Free** plan again (the webhook mirrored
-   the cancellation). Note: EdgeFront mirrors subscriptions, not individual refunds; the refund
+7. Within a minute, Soraventiq's Account page shows the **Free** plan again (the webhook mirrored
+   the cancellation). Note: Soraventiq mirrors subscriptions, not individual refunds; the refund
    itself shows in Stripe and on your card statement in 5–10 business days.
 8. Stripe → **Developers → Webhooks → the endpoint → Event deliveries**: every delivery 2xx.
 9. **Annual renewal notice (required before the annual plan goes live).** Check that

@@ -236,7 +236,7 @@ def test_rise_left_today(loaded: Engine, session_factory: sessionmaker[Session])
         "before_sunrise_percent": None,  # the test station has no coordinates
         "sunrise_local": None,
     }
-    assert "Not a forecast by EdgeFront" in b["note"]
+    assert "Not a forecast by Soraventiq" in b["note"]
 
 
 def test_nws_evolution(loaded: Engine, session_factory: sessionmaker[Session]) -> None:

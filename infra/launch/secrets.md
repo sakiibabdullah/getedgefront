@@ -49,4 +49,4 @@ It prints a 64-character random value. Copy it straight into Railway; don't save
   (`ssh root@143.110.213.207`), put it where the LDM API reads its token (the same place it was set
   up in Phase 9: the API service's environment file), then restart the API service. Then
   Railway → worker → Variables → `MADIS_API_TOKEN` → the same value → Deploy. Check
-  <https://getedgefront.com/status>: the 5-minute row shows "OK" again within 2 minutes.
+  <https://soraventiq.com/status>: the 5-minute row shows "OK" again within 2 minutes.

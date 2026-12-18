@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageShell } from "@/components/Chrome";
+import { BRAND_NAME } from "@/lib/brand";
 import { SOURCES } from "@/lib/sources";
 import { pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
   title: "Sources",
-  description:
-    "Where EdgeFront's data comes from, with each source's licence and credit, and how observed time, the climate day and “high so far” are defined.",
+  description: `Where ${BRAND_NAME}'s data comes from, with each source's licence and credit, and how observed time, the climate day and “high so far” are defined.`,
   path: "/sources",
 });
 
@@ -19,7 +19,7 @@ const DEFS: [string, string][] = [
   ],
   [
     "Received / fetched time",
-    "When the data reached EdgeFront. Upstream products can arrive minutes after they are observed or issued.",
+    `When the data reached ${BRAND_NAME}. Upstream products can arrive minutes after they are observed or issued.`,
   ],
   [
     "Age and “stale”",
@@ -39,7 +39,7 @@ const DEFS: [string, string][] = [
   ],
   [
     "Model guidance",
-    "Third-party model output, labelled MODEL DATA. Each model shows its latest run: values only at the model's own valid times (never interpolated), at the nearest land grid point (land fraction at least 0.5) or the NWS forecast point, with no height or bias adjustment. “Received” is when EdgeFront first got the run; a run received more than twice the model's usual interval ago is marked stale. Cloud categories (CL, FW, SC, BK, OV; PFM B1/B2) are plotted at fixed midpoints and shown as categories. “Today” is the climate day; “48 h” starts at the climate day's start. EdgeFront does not rank, blend or endorse models.",
+    `Third-party model output, labelled MODEL DATA. Each model shows its latest run: values only at the model's own valid times (never interpolated), at the nearest land grid point (land fraction at least 0.5) or the NWS forecast point, with no height or bias adjustment. “Received” is when ${BRAND_NAME} first got the run; a run received more than twice the model's usual interval ago is marked stale. Cloud categories (CL, FW, SC, BK, OV; PFM B1/B2) are plotted at fixed midpoints and shown as categories. “Today” is the climate day; “48 h” starts at the climate day's start. ${BRAND_NAME} does not rank, blend or endorse models.`,
   ],
   [
     "Units",
@@ -57,8 +57,8 @@ export default function SourcesPage() {
         <div className="flex flex-col gap-2">
           <h1 className="font-display text-[36px] font-bold tracking-[-0.02em]">Sources</h1>
           <p className="max-w-2xl text-text-2">
-            EdgeFront shows data as received, each value with its source and time stamp. It does not
-            change, fill in or forecast values.
+            {BRAND_NAME} shows data as received, each value with its source and time stamp. It does
+            not change, fill in or forecast values.
           </p>
           <p className="text-sm" data-testid="status-link">
             Live status of every feed: see <Link href="/status">Status</Link>

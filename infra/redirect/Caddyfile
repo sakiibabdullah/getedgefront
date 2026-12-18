@@ -1,0 +1,22 @@
+# The `redirect` service on Railway: www.soraventiq.com and www.getedgefront.com → the main site.
+# (`web` is limited to two custom domains, so the www names live here.) Railway terminates HTTPS and
+# forwards plain HTTP on $PORT. Steps: infra/rebrand/redirect-service.md.
+{
+	auto_https off
+	admin off
+}
+
+:{$PORT:8080} {
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	@www host www.soraventiq.com www.getedgefront.com
+	handle @www {
+		redir https://soraventiq.com{uri} 301
+	}
+
+	handle {
+		respond 404
+	}
+}

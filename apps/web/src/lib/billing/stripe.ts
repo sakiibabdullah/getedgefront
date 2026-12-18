@@ -2,6 +2,8 @@ import "server-only";
 
 import Stripe from "stripe";
 
+import { BRAND_DOMAIN, BRAND_NAME } from "@/lib/brand";
+
 import { stripeMode, stripeModeProblem, type StripeMode } from "./mode";
 
 /**
@@ -77,7 +79,7 @@ export function getStripe(): Stripe {
     apiVersion: STRIPE_API_VERSION,
     maxNetworkRetries: 2,
     timeout: 20_000,
-    appInfo: { name: "EdgeFront", url: "https://getedgefront.com" },
+    appInfo: { name: BRAND_NAME, url: `https://${BRAND_DOMAIN}` },
     telemetry: false,
     ...(fake
       ? {

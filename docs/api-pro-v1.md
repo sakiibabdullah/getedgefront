@@ -8,7 +8,7 @@ built from the designer's design. The API terms are the owner's and are not writ
 
 ## Access
 
-- Base URL: `https://getedgefront.com/api/pro/v1`
+- Base URL: `https://soraventiq.com/api/pro/v1`
 - Every request needs `Authorization: Bearer efk_…` (a key from Account → API keys).
 - Only accounts on **Pro + API** can create or use keys. When the plan ends, its keys answer 403
   until it is active again. Revoking a key stops it at once.

@@ -15,8 +15,8 @@ that service (1–3 minutes). Watch **Deployments** until the new one is green.
 3. Railway → **web** → Variables: add `STRIPE_MODE=test` (explicit; it is the default).
 4. Railway → **web**, **worker**, **backup** → `ALERT_EMAIL` etc. ([monitoring.md](monitoring.md) § 2).
 
-**Check:** every Railway service green; <https://getedgefront.com/status> all OK;
-<https://getedgefront.com/api/health/freshness> answers `"status":"ok"`; pricing shows the trial
+**Check:** every Railway service green; <https://soraventiq.com/status> all OK;
+<https://soraventiq.com/api/health/freshness> answers `"status":"ok"`; pricing shows the trial
 button for your allow-listed account. Worker logs show no `alert emails off` line.
 **Undo:** GitHub → the merged PR → **Revert** → merge the revert PR (redeploys the old version).
 
@@ -34,10 +34,10 @@ PREMIUM; the cancellation email arrived; Stripe → Webhooks → deliveries all 
 1. Railway → **web** → `INDEXING_ENABLED=true`.
 2. Search Console → **Sitemaps** → `sitemap.xml` → **Submit** ([google-publish.md](google-publish.md)).
 
-**Check:** <https://getedgefront.com/robots.txt> shows `Allow: /` and the sitemap line, with
+**Check:** <https://soraventiq.com/robots.txt> shows `Allow: /` and the sitemap line, with
 `/api/`, `/account`, `/signin` etc. disallowed; the homepage response has no
 `X-Robots-Tag: noindex` header (PowerShell:
-`(Invoke-WebRequest -UseBasicParsing https://getedgefront.com/).Headers['X-Robots-Tag']` prints
+`(Invoke-WebRequest -UseBasicParsing https://soraventiq.com/).Headers['X-Robots-Tag']` prints
 nothing).
 **Undo:** `INDEXING_ENABLED=false` (pages go back to `noindex`; Google drops them over days).
 
@@ -52,7 +52,7 @@ nothing).
    - as Premium: `/map` shows the street map and markers; a station page shows the 5-minute table;
    - browser console (F12) on those pages shows no red "Content Security Policy" errors.
 
-**Check:** `(Invoke-WebRequest -UseBasicParsing https://getedgefront.com/).Headers['Strict-Transport-Security']`
+**Check:** `(Invoke-WebRequest -UseBasicParsing https://soraventiq.com/).Headers['Strict-Transport-Security']`
 prints `max-age=86400`; Railway web logs show no `csp violation` lines.
 **Undo:** `CSP_MODE` → delete it (back to report-only). HSTS: `HSTS_ENABLED=false`. Browsers that
 already saw HSTS keep using HTTPS for at most 1 day, which is harmless (the site is HTTPS-only).

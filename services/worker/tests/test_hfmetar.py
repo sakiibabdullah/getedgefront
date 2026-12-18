@@ -163,10 +163,10 @@ def test_listing_drops_unexpected_names() -> None:
 
 
 def test_token_only_over_https() -> None:
-    assert check_base_url("https://ldm.getedgefront.com/") == "https://ldm.getedgefront.com"
+    assert check_base_url("https://ldm.soraventiq.com/") == "https://ldm.soraventiq.com"
     assert check_base_url("http://127.0.0.1:8000") == "http://127.0.0.1:8000"
     with pytest.raises(ValueError, match="https"):
-        check_base_url("http://ldm.getedgefront.com")
+        check_base_url("http://ldm.soraventiq.com")
     with pytest.raises(ValueError, match="TOKEN"):
         HfmetarIngest(httpx.Client(), BASE, "")
 

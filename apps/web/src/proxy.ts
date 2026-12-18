@@ -3,12 +3,14 @@ import type { NextRequest } from "next/server";
 
 import registry from "@/generated/stations.json";
 import { logJson, rateLimitPerMinute } from "@/lib/deploy";
+import { canonicalHostRedirect } from "@/lib/hosts";
 import { clientIp, hit } from "@/lib/ratelimit";
 import { securityHeaders } from "@/lib/security";
 import { TAB_SLUGS } from "@/lib/station-tabs";
 
 /**
  * Runs before every page and route (not static assets):
+ * - the old domain and www → the canonical host (lib/hosts.ts)
  * - /api/*: per-IP rate limit → 429 with Retry-After (Phase 6 B5)
  * - station URLs, decided before any rendering starts (owner A4): known id in lower case → 308 to
  *   the canonical upper-case URL; unknown id → the not-found page with a real HTTP 404. With
@@ -21,7 +23,8 @@ import { TAB_SLUGS } from "@/lib/station-tabs";
 const KNOWN = new Set(registry.stations.map((s) => s.id));
 
 /**
- * One host only: www.getedgefront.com → getedgefront.com (308, path and query kept). Sign in with
+ * Fallback while CANONICAL_HOST is unset (lib/hosts.ts does the rest): www → the host of
+ * BETTER_AUTH_URL (308, path and query kept). Sign in with
  * Google stores its state cookie on the host where the flow starts, but Google always returns to
  * the canonical host, so a flow started on www failed its first try with "state_mismatch".
  */
@@ -48,6 +51,13 @@ function withHeaders(res: NextResponse, request: NextRequest): NextResponse {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  const canonical = canonicalHostRedirect(request.headers.get("host"), pathname);
+  if (canonical) {
+    return withHeaders(
+      NextResponse.redirect(`${canonical}${pathname}${request.nextUrl.search}`, 301),
+      request,
+    );
+  }
   const origin = canonicalRedirect(request.headers.get("host"), process.env.BETTER_AUTH_URL);
   if (origin) {
     return withHeaders(

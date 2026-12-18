@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 src/generated/
+
+# scripts/notify-rebrand.ts: hashes of addresses already emailed
+.notify-rebrand-sent.txt

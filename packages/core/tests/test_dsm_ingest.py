@@ -191,4 +191,4 @@ def test_iem_client_sends_our_real_user_agent(monkeypatch: pytest.MonkeyPatch) -
     cfg = Settings(_env_file=None, contact_email="ops@example.org")
     monkeypatch.setattr(http_mod, "get_settings", lambda: cfg)
     with IemDsmFetcher.make_client() as c:
-        assert c.headers["User-Agent"] == "EdgeFront/1.0 (getedgefront.com; ops@example.org)"
+        assert c.headers["User-Agent"] == "Soraventiq/1.0 (soraventiq.com; support@soraventiq.com)"

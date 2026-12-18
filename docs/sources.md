@@ -1,6 +1,6 @@
 # Data sources: rights and attribution
 
-Engineering record of what EdgeFront may do with each upstream dataset, with the source pages
+Engineering record of what Soraventiq may do with each upstream dataset, with the source pages
 and the date checked. Not legal text; flag anything uncertain to the owner. (Phases 1–5 sources
 are summarised on the site's `/sources` page and in CONTEXT.md §4.)
 
@@ -68,12 +68,12 @@ November 24, 2026"):
   user database, no API keys, and no cookies."
 - Attribution: "Attribution is required. If you are using MapLibre, they are automatically added,
   you have nothing to do." The style's tile source carries it: "OpenFreeMap © OpenMapTiles Data
-  from OpenStreetMap", each linked. EdgeFront keeps MapLibre's attribution control on (compact,
+  from OpenStreetMap", each linked. Soraventiq keeps MapLibre's attribution control on (compact,
   opened by tap or keyboard, on phones).
 - No SLA: "At the moment, I don't offer SLA guarantees or personalized support." ToS: provided
   "AS-IS", "may discontinue it at any time without notice". Hence the bundled outline backup.
 - Not allowed: "Collect data from the service in automated ways" (except bounded offline
-  downloads). EdgeFront only loads tiles in viewers' browsers.
+  downloads). Soraventiq only loads tiles in viewers' browsers.
 - Hosts used (all on `tiles.openfreemap.org`: style, vector tiles, Natural Earth raster, glyphs,
   sprites), allowed in the CSP's `connect-src`/`img-src`.
 
@@ -107,7 +107,7 @@ built by `tools/build_sea_breeze.py`).
 station's last ~45 days, newest first. NOAA data, public domain; NOAA's own stations only (NDBC,
 NOS/CO-OPS, PORTS, NWS), as on the map's buoys layer. NDBC's one-file summary (`latest_obs.txt`)
 leaves out sea and air temperature for NOS stations, so the panel reads the station's own file:
-one request per water station every 10 minutes at most, shared by every user, with the EdgeFront
+one request per water station every 10 minutes at most, shared by every user, with the Soraventiq
 User-Agent.
 
 **Natural Earth** v5.1.2, 1:10m land and lakes (<https://www.naturalearthdata.com/about/terms-of-use/>):

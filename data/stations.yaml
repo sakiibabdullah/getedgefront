@@ -1,4 +1,4 @@
-# EdgeFront station registry (CONTEXT.md §5). Loaded by: python -m edgefront_core.seed
+# Soraventiq station registry (CONTEXT.md §5). Loaded by: python -m edgefront_core.seed
 #
 # - Venue mappings: VERIFIED 2026-12-04 from each venue's published rules (docs/venues.md), written
 #   by tools/write_venues.py together with data/venues.yaml (the per-city view used on the site).

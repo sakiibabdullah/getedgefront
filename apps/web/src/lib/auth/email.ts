@@ -2,13 +2,14 @@ import "server-only";
 
 import { appendFile } from "node:fs/promises";
 
+import { SUPPORT_EMAIL } from "@/lib/brand";
 import { logJson } from "@/lib/deploy";
 
 import type { Email } from "./templates";
 
 /**
  * Sends transactional email (v2 Phase 7 A). With RESEND_API_KEY set: Resend's HTTP API, from
- * EMAIL_FROM. Without it (local dev, tests): the email is printed to the console instead, or, when
+ * EMAIL_FROM, replies to EMAIL_REPLY_TO (default: the support address). Without the key (local dev, tests): the email is printed to the console instead, or, when
  * EMAIL_OUTBOX_FILE is set, appended to that file as one JSON line (Playwright reads the links from
  * there). Production logs never contain the recipient address or the link; on Railway a missing
  * key is an error, never a fallback to the console.
@@ -38,7 +39,7 @@ export async function sendEmail(email: Email): Promise<void> {
       subject: email.subject,
       html: email.html,
       text: email.text,
-      ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+      reply_to: email.replyTo ?? (process.env.EMAIL_REPLY_TO || SUPPORT_EMAIL),
     }),
     signal: AbortSignal.timeout(10_000),
   });

@@ -3,7 +3,7 @@
 Two layers:
 1. **UptimeRobot** watches from outside: is the site up, is the data fresh? It still works when
    our own services are down.
-2. **EdgeFront's own alert emails** (Resend → `ALERT_EMAIL`) report problems only the app can
+2. **Soraventiq's own alert emails** (Resend → `ALERT_EMAIL`) report problems only the app can
    see: Stripe webhook failures, a failed backup, 5-minute data stalled, a source failing 3 runs
    in a row. At most one email per issue per hour, plus one "resolved" email.
 
@@ -27,21 +27,21 @@ don't). Sources: <https://uptimerobot.com/terms>, <https://uptimerobot.com/terms
 
 | Type | Friendly name | URL | Setting |
 |---|---|---|---|
-| Keyword | EdgeFront homepage | `https://getedgefront.com/` | Keyword `Observed weather at the U.S. stations`, alert when **not exists** |
-| HTTP(s) | EdgeFront web health | `https://getedgefront.com/api/health` | — |
-| HTTP(s) | LDM server | `https://ldm.getedgefront.com/health` | — |
-| HTTP(s) | EdgeFront data freshness | `https://getedgefront.com/api/health/freshness` | — (503 = down) |
+| Keyword | Soraventiq homepage | `https://soraventiq.com/` | Keyword `Observed weather at the U.S. stations`, alert when **not exists** |
+| HTTP(s) | Soraventiq web health | `https://soraventiq.com/api/health` | — |
+| HTTP(s) | LDM server | `https://ldm.soraventiq.com/health` | — |
+| HTTP(s) | Soraventiq data freshness | `https://soraventiq.com/api/health/freshness` | — (503 = down) |
 
 The freshness check answers **200** only when hourly METARs (checked recently, newest report under
 90 min), 5-minute data (newest reading under 30 min) and the NWS forecast are all fresh, and **503**
 with the stale feed's name otherwise. It shows states and ages only, never data.
 
-4. **Test:** on the "EdgeFront web health" monitor → **Pause**, then **Start**; or wait for the
+4. **Test:** on the "Soraventiq web health" monitor → **Pause**, then **Start**; or wait for the
    first check. To test an alert for real: temporarily change the keyword monitor's keyword to
    `xyz-not-on-page` → within 5 minutes you get a "down" alert → change it back → "up" alert.
    Note the date in [CHECKLIST.md](CHECKLIST.md) (A7).
 
-## 2. EdgeFront alert emails (Railway variables)
+## 2. Soraventiq alert emails (Railway variables)
 
 Railway → each service → **Variables**:
 
@@ -62,7 +62,7 @@ What each sends:
 **Test the web alert** (PowerShell, sends a request Stripe would never send):
 
 ```powershell
-try { Invoke-WebRequest -UseBasicParsing -Method POST -Uri https://getedgefront.com/api/stripe/webhook -Body '{}' -ContentType 'application/json' -Headers @{ 'stripe-signature' = 't=1,v1=00' } } catch { "status: " + [int]$_.Exception.Response.StatusCode }
+try { Invoke-WebRequest -UseBasicParsing -Method POST -Uri https://soraventiq.com/api/stripe/webhook -Body '{}' -ContentType 'application/json' -Headers @{ 'stripe-signature' = 't=1,v1=00' } } catch { "status: " + [int]$_.Exception.Response.StatusCode }
 ```
 
 It prints `status: 400` (refused, as it should be). Within a minute the "signature check failed"
@@ -77,7 +77,7 @@ make sure **Webhooks / failing endpoints** emails are enabled for your user.
 
 ## 4. /status
 
-<https://getedgefront.com/status> lists every feed honestly: METAR, CLI, DSM (NWS and IEM),
+<https://soraventiq.com/status> lists every feed honestly: METAR, CLI, DSM (NWS and IEM),
 forecast, each model, and the 5-minute feed with stations reporting and the typical delay. A
 source is "Delayed" when its last success is older than 3× its schedule; the 5-minute feed when
 its newest reading is over 30 minutes old.

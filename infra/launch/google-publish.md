@@ -8,35 +8,35 @@ every step.
 
 | Check | Result |
 |---|---|
-| Homepage public, explains EdgeFront, links `/privacy` and `/terms` | ✓ footer on every page, incl. the homepage |
+| Homepage public, explains Soraventiq, links `/privacy` and `/terms` | ✓ footer on every page, incl. the homepage |
 | Privacy Policy covers Google user data, with the Limited Use statement | ✓ Privacy §3: "…will adhere to the Google API Services User Data Policy, including the Limited Use requirements" |
 | Scopes requested: only `openid`, `email`, `profile` | ✓ seen in the production sign-in request (`scope=email profile openid`) |
-| Redirect URI and origin on `https://getedgefront.com` | ✓ `redirect_uri=https://getedgefront.com/api/auth/callback/google`; `www.` now redirects to the bare domain |
+| Redirect URI and origin on `https://soraventiq.com` | ✓ `redirect_uri=https://soraventiq.com/api/auth/callback/google`; `www.` now redirects to the bare domain |
 
 ## 1. Search Console: verify the domain
 
 1. Open <https://search.google.com/search-console> → **Add property** → **Domain** →
-   `getedgefront.com` → **Continue**.
+   `soraventiq.com` → **Continue**.
 2. Google shows a **TXT record** (`google-site-verification=…`). Copy it.
-3. Namecheap → **Domain List** → `getedgefront.com` → **Manage** → **Advanced DNS** →
+3. Namecheap → **Domain List** → `soraventiq.com` → **Manage** → **Advanced DNS** →
    **Add new record**: Type **TXT Record**, Host **@**, Value = the copied text, TTL Automatic →
    ✓ save. (Keep any existing TXT records, e.g. SPF and Resend's: add a new one, don't edit them.)
 4. Back in Search Console → **Verify**. DNS can take up to an hour; try again if it fails.
 
 ## 2. Google Auth Platform → Branding
 
-<https://console.cloud.google.com> → select the EdgeFront project → **Google Auth Platform** →
+<https://console.cloud.google.com> → select the Soraventiq project → **Google Auth Platform** →
 **Branding**:
 
 | Field | Value |
 |---|---|
-| App name | `EdgeFront` |
+| App name | `Soraventiq` |
 | User support email | your support address (must be a Google account or group you manage) |
-| App logo | **skip for now.** A logo makes Google review the branding more strictly and can take days; the EdgeFront mark is ready at `infra/launch/google-logo-120.png` if you add it later |
-| Application home page | `https://getedgefront.com` |
-| Privacy policy link | `https://getedgefront.com/privacy` |
-| Terms of service link | `https://getedgefront.com/terms` |
-| Authorized domains | `getedgefront.com` |
+| App logo | **skip for now.** A logo makes Google review the branding more strictly and can take days; the Soraventiq mark is ready at `infra/launch/google-logo-120.png` if you add it later |
+| Application home page | `https://soraventiq.com` |
+| Privacy policy link | `https://soraventiq.com/privacy` |
+| Terms of service link | `https://soraventiq.com/terms` |
+| Authorized domains | `soraventiq.com` |
 | Developer contact email | your email |
 
 **Save**.
@@ -50,7 +50,7 @@ every step.
    - *Domain not verified* → finish step 1 with the same Google account, then retry.
    - *Home page / privacy policy not found* → open the links in a private window; they must load
      without sign-in (they do today).
-   - *App name doesn't match the home page* → the page title and header say "EdgeFront".
+   - *App name doesn't match the home page* → the page title and header say "Soraventiq".
    Send me the exact message if it's something else.
 
 ## 4. Audience → Publish app
@@ -61,7 +61,7 @@ every step.
 
 ## 5. Test
 
-In a private window: <https://getedgefront.com/signin> → **Continue with Google** with a Google
+In a private window: <https://soraventiq.com/signin> → **Continue with Google** with a Google
 account that was **never** a test user. It must sign in on the first try. (If it fails, the
 sign-in page now shows "Sign-in didn't complete, please try again. (Error code: …)": send me the
 code.)
@@ -70,6 +70,6 @@ Tick **A5** in [CHECKLIST.md](CHECKLIST.md).
 
 ## Sitemap (launch day, RUNBOOK step 3)
 
-After `INDEXING_ENABLED=true` is set: Search Console → the `getedgefront.com` property →
+After `INDEXING_ENABLED=true` is set: Search Console → the `soraventiq.com` property →
 **Sitemaps** → enter `sitemap.xml` → **Submit**. It lists the homepage, all 28 station pages,
 `/map`, `/pricing`, `/sources`, `/status` and the three legal pages.

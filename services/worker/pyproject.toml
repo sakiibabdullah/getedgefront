@@ -1,7 +1,7 @@
 [project]
 name = "edgefront-worker"
 version = "0.1.0"
-description = "EdgeFront ingest worker: the only process that contacts upstream sources"
+description = "Soraventiq ingest worker: the only process that contacts upstream sources"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "edgefront-core",

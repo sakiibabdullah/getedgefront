@@ -16,11 +16,11 @@ Settings → Variables on **web**, then **Deploy**. 🔒 = secret.
 |---|---|---|
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (type it literally: a reference variable) | 🔒 |
 | `BETTER_AUTH_SECRET` | 32+ random bytes, e.g. the output of `openssl rand -base64 48` | 🔒 |
-| `BETTER_AUTH_URL` | `https://<generated>.up.railway.app` now; `https://getedgefront.com` after go-live | |
+| `BETTER_AUTH_URL` | `https://<generated>.up.railway.app` now; `https://soraventiq.com` after go-live | |
 | `GOOGLE_CLIENT_ID` | from §2 | |
 | `GOOGLE_CLIENT_SECRET` | from §2 | 🔒 |
-| `RESEND_API_KEY` | from §3 (a "Sending access" key for getedgefront.com only) | 🔒 |
-| `EMAIL_FROM` | `EdgeFront <no-reply@getedgefront.com>` | |
+| `RESEND_API_KEY` | from §3 (a "Sending access" key for soraventiq.com only) | 🔒 |
+| `EMAIL_FROM` | `Soraventiq <noreply@soraventiq.com>` | |
 | `INTERNAL_API_TOKEN` | 32+ random bytes; set the **same value on api** | 🔒 |
 
 And on **api**: `INTERNAL_API_TOKEN` (same value as web). Without it every
@@ -30,8 +30,8 @@ Notes:
 
 - `BETTER_AUTH_SECRET` signs sessions and email links. Changing it signs everyone out and
   invalidates links already sent. Never reuse it anywhere else.
-- Allowed origins are built in: `http://localhost:3000`, `https://getedgefront.com`,
-  `https://www.getedgefront.com`, `BETTER_AUTH_URL`, and the Railway domain (Railway provides
+- Allowed origins are built in: `http://localhost:3000`, `https://soraventiq.com`, the old
+  `https://getedgefront.com` and `https://www.getedgefront.com`, `BETTER_AUTH_URL`, and the Railway domain (Railway provides
   `RAILWAY_PUBLIC_DOMAIN` automatically). Add more, comma-separated, in
   `AUTH_EXTRA_TRUSTED_ORIGINS` only if you ever need to.
 - Never set `E2E_FAKE_GOOGLE_URL`, `EMAIL_OUTBOX_FILE` or `AUTH_TEST_IP_LIMIT_SCALE` on
@@ -42,24 +42,24 @@ Notes:
 
 ## 2. Google OAuth client
 
-1. <https://console.cloud.google.com/> → create a project "EdgeFront" (or reuse one).
+1. <https://console.cloud.google.com/> → create a project "Soraventiq" (or reuse one).
 2. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding/Audience):
-   - User type **External**. App name "EdgeFront", support email: your address, logo optional.
-   - Authorized domain: `getedgefront.com` (add the Railway domain only if Google accepts it;
+   - User type **External**. App name "Soraventiq", support email: your address, logo optional.
+   - Authorized domain: `soraventiq.com` (add the Railway domain only if Google accepts it;
      the `up.railway.app` domain is shared, so it usually does not: test on localhost instead).
-   - App home page `https://getedgefront.com`, privacy policy and terms links: the
+   - App home page `https://soraventiq.com`, privacy policy and terms links: the
      `/privacy` and `/terms` pages (they must exist before you publish the app, see Q31).
    - Scopes: only `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`. These are
      non-sensitive: no Google verification review is needed.
    - Publishing status: leave **Testing** and add yourself (and any testers) under **Test
      users**. Only test users can sign in while in Testing.
-3. **Credentials → Create credentials → OAuth client ID → Web application**, name "EdgeFront web".
-   - Authorized JavaScript origins: `http://localhost:3000`, `https://getedgefront.com`,
-     `https://www.getedgefront.com`.
+3. **Credentials → Create credentials → OAuth client ID → Web application**, name "Soraventiq web".
+   - Authorized JavaScript origins: `http://localhost:3000`, `https://soraventiq.com`
+     (and `https://getedgefront.com` until the old domain is retired).
    - Authorized redirect URIs (exactly, no trailing slash):
      - `http://localhost:3000/api/auth/callback/google`
-     - `https://getedgefront.com/api/auth/callback/google`
-     - `https://www.getedgefront.com/api/auth/callback/google`
+     - `https://soraventiq.com/api/auth/callback/google`
+     - `https://getedgefront.com/api/auth/callback/google` (until the old domain is retired)
      - `https://<generated>.up.railway.app/api/auth/callback/google` (if Google accepts it)
 4. Copy the client ID and secret into the Railway variables (§1) and into your local `.env`.
 5. At go-live: **Publish app** (Audience → In production). With only the three basic scopes this
@@ -86,8 +86,8 @@ Then `pnpm --filter @edgefront/web dev`, open <http://localhost:3000/signin> and
 ## 3. Resend (transactional email) and DNS on Namecheap
 
 1. Create a Resend account (free tier: 3,000 emails/month, 100/day).
-2. **Domains → Add domain** `getedgefront.com`, region closest to Railway (us-east-1).
-3. Resend shows DNS records. In Namecheap → Domain List → getedgefront.com → **Advanced DNS**,
+2. **Domains → Add domain** `soraventiq.com`, region closest to Railway (us-east-1).
+3. Resend shows DNS records. In Namecheap → Domain List → soraventiq.com → **Advanced DNS**,
    add each one exactly as shown (Namecheap wants the host *without* the domain, e.g.
    `resend._domainkey`, `send`):
    - **DKIM**: TXT `resend._domainkey` → the long `p=...` value.
@@ -99,7 +99,7 @@ Then `pnpm --filter @edgefront/web dev`, open <http://localhost:3000/signin> and
      Started with `p=none`; **move to `p=quarantine` around 2026-12-11** (after two clean weeks
      of reports): edit the same TXT record to `v=DMARC1; p=quarantine; rua=mailto:<…>`.
 4. Wait for Resend to show the domain **Verified** (minutes to a few hours).
-5. **API keys → Create** with "Sending access" restricted to `getedgefront.com`. Put it in
+5. **API keys → Create** with "Sending access" restricted to `soraventiq.com`. Put it in
    `RESEND_API_KEY` on Railway (web). Set `EMAIL_FROM` as in §1.
 6. Check: sign up on the Railway URL with your own address; the confirmation should arrive and
    pass SPF/DKIM/DMARC ("Show original" in Gmail).

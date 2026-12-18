@@ -22,6 +22,7 @@ import {
   getStations,
 } from "@/lib/api";
 import registry from "@/generated/stations.json";
+import { BRAND_NAME } from "@/lib/brand";
 import { pageMeta } from "@/lib/site";
 import { formatLocalWithZone } from "@/lib/time";
 import { VENUE_LABEL, VENUE_ORDER } from "@/lib/venues";
@@ -125,7 +126,7 @@ async function StationContent({ params }: { params: PageProps<"/station/[id]">["
         className="mx-auto w-full max-w-(--container-content) px-4 pt-7 pb-14 sm:px-8"
       >
         <h1 className="mb-4 font-display text-[40px] font-bold">{sid}</h1>
-        <UpstreamDown what="The EdgeFront API" />
+        <UpstreamDown what={`The ${BRAND_NAME} API`} />
       </main>
     );
   }
@@ -160,7 +161,7 @@ async function StationContent({ params }: { params: PageProps<"/station/[id]">["
           {cur.ok ? (
             <StationNow initial={cur.data} tz={st.tz} />
           ) : (
-            <UpstreamDown what="The EdgeFront API" />
+            <UpstreamDown what={`The ${BRAND_NAME} API`} />
           )}
         </section>
         <ForecastCard fc={fc.ok ? fc.data : null} tz={st.tz} failed={!fc.ok} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { CsvDownload } from "@/components/CsvDownload";
+import { BRAND_NAME } from "@/lib/brand";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { inFiveMinuteFeed } from "@/lib/coverage";
@@ -77,7 +78,7 @@ export function HfReadings({ stationId, tz }: { stationId: string; tz: string })
             <span
               data-testid="hf-latest"
               className={`font-mono text-[12.5px] ${delayed ? "font-semibold text-[#8A4100]" : "text-text-2"}`}
-              title="Observed at the station · stored by EdgeFront"
+              title={`Observed at the station · stored by ${BRAND_NAME}`}
             >
               Latest {formatZulu(latest.observed_at)} · received {formatZulu(latest.ingested_at)}
               {delayed ? " · delayed" : ""}

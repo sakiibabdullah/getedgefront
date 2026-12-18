@@ -9,10 +9,11 @@ import { Skeleton } from "@/components/states";
 import { safeNext } from "@/lib/auth/redirect";
 import { googleEnabled } from "@/lib/auth/server";
 import { getViewer } from "@/lib/auth/viewer";
+import { BRAND_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in or create an EdgeFront account.",
+  description: `Sign in or create a ${BRAND_NAME} account.`,
   robots: { index: false },
 };
 

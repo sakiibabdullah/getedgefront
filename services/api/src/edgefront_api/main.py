@@ -19,6 +19,7 @@ from edgefront_api import schemas as s
 from edgefront_api.health import check_health
 from edgefront_api.internal import INTERNAL_PREFIX, internal_router, require_internal_token
 from edgefront_api.premium import premium_router
+from edgefront_core.brand import BRAND_NAME
 from edgefront_core.db import get_engine, make_sessionmaker
 from edgefront_core.logs import configure_logging
 from edgefront_core.models import Station
@@ -259,7 +260,7 @@ def create_app(
     cfg = settings or get_settings()
     dev = cfg.app_env == "dev"
     app = FastAPI(
-        title="EdgeFront API",
+        title=f"{BRAND_NAME} API",
         version="0.2.0",
         docs_url=f"{API_PREFIX}/docs" if dev else None,
         redoc_url=None,

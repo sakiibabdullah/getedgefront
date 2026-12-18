@@ -1,7 +1,7 @@
 [project]
 name = "edgefront-core"
 version = "0.1.0"
-description = "Shared EdgeFront code: settings, DB models, parsers, time/unit helpers"
+description = "Shared Soraventiq code: settings, DB models, parsers, time/unit helpers"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "pydantic>=2.9",

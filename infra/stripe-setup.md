@@ -18,9 +18,9 @@ preview in Checkout), card always collected, one trial per account.
 Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
 
 1. **Business details** — Settings → Business → Public details
-   (<https://dashboard.stripe.com/settings/public>): public business name "EdgeFront", website
-   `https://getedgefront.com`, support email (an address you read), support URL
-   `https://getedgefront.com`. **Statement descriptor:** `EDGEFRONT` (max 22 characters; shown on
+   (<https://dashboard.stripe.com/settings/public>): public business name "Soraventiq", website
+   `https://soraventiq.com`, support email (an address you read), support URL
+   `https://soraventiq.com`. **Statement descriptor:** `EDGEFRONT` (max 22 characters; shown on
    card statements).
 2. **Trial reminder email (card-network rule for trials)** — Settings → Billing → Subscriptions
    and emails (<https://dashboard.stripe.com/settings/billing/automatic>) → *Manage free trial
@@ -28,7 +28,7 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
    *Link to a Stripe-hosted page*. Our trial is 7 days, so Stripe sends it when the trial starts.
    Stripe does **not** send these emails in test mode.
    - Same page, **"Trial ending events"**: the number of days before the trial ends that Stripe
-     sends `customer.subscription.trial_will_end`. EdgeFront sends its own reminder email then,
+     sends `customer.subscription.trial_will_end`. Soraventiq sends its own reminder email then,
      and the pricing page says "we'll email you **3** days before". Keep **3**, or tell me if you
      set 2 (the design's wording) and I'll change the copy to match.
 3. **Failed payments (dunning)** — Billing → Revenue recovery → Retries
@@ -39,14 +39,14 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
    Emails (<https://dashboard.stripe.com/revenue_recovery/emails>): turn on **"Send emails when
    card payments fail"** and **"Send emails about expiring cards"**.
 4. **Stripe Tax: leave it off.** With Managed Payments, Stripe (Link) is the merchant of record and
-   calculates, collects and remits sales tax itself; EdgeFront doesn't register or file anywhere.
+   calculates, collects and remits sales tax itself; Soraventiq doesn't register or file anywhere.
    (Stripe Tax would only matter in countries Managed Payments doesn't cover for tax; Japan
    domestic sales and Singapore B2B are the listed exceptions, irrelevant for US customers.)
 5. **Managed Payments (owner decision 2026-11-27: ON) and payment methods**
-   - **What it means.** Stripe sells EdgeFront Premium *through Link* as the merchant of record.
+   - **What it means.** Stripe sells Soraventiq Premium *through Link* as the merchant of record.
      Verified in test mode:
      - Checkout is Link-branded and says "By subscribing, you agree to Link's Terms and Privacy
-       Policy and authorize Link to charge you … This subscription is provided by EdgeFront in
+       Policy and authorize Link to charge you … This subscription is provided by Soraventiq in
        accordance with their terms. **Sold through Link**".
      - **Tax is added on top of $20**, by billing address: Checkout shows "Subtotal $20.00 · Tax
        (calculated from the address) · Total after trial". Test addresses gave $0.00 tax in New
@@ -106,16 +106,16 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
    ```sh
    cd apps/web
    STRIPE_SECRET_KEY=sk_test_... node scripts/stripe-setup.mjs \
-     --site https://getedgefront.com \
-     --webhook-url https://getedgefront.com/api/stripe/webhook
+     --site https://soraventiq.com \
+     --webhook-url https://soraventiq.com/api/stripe/webhook
    ```
 
    It creates or verifies, and is safe to run again:
-   - Product **EdgeFront Premium** with an eligible tax code (default `txcd_10000000`,
+   - Product **Soraventiq Premium** with an eligible tax code (default `txcd_10000000`,
      `--tax-code` to change) and a monthly price of **$20.00 USD** (lookup key
      `edgefront_premium_monthly_usd`, tax exclusive: tax is added on top), plus the annual price
      **$200.00 USD/year** (`edgefront_premium_annual_usd`).
-   - Only with `--with-pro` (Pro + API is parked; leave it out): product **EdgeFront Pro + API**
+   - Only with `--with-pro` (Pro + API is parked; leave it out): product **Soraventiq Pro + API**
      with a monthly price of **$49.00 USD** (`edgefront_pro_api_monthly_usd`, tax exclusive).
    - **Customer Portal** configuration: update payment method, invoice history, cancel at period
      end (no cancellation-reason question), no quantity changes, no email editing; returns to
@@ -146,7 +146,7 @@ Make sure the Dashboard shows **Test mode** (toggle at the top) for every step.
    on Railway).
 9. **Annual renewal notices (v3 Phase 17, Florida Stat. 501.165(2)(b)).** Before the annual plan
    is offered, generate one random value ([launch/secrets.md](launch/secrets.md) § Generate a
-   new value) and set it as `CRON_SECRET` on **web** and on **worker**, and `WEB_URL=https://getedgefront.com` on
+   new value) and set it as `CRON_SECRET` on **web** and on **worker**, and `WEB_URL=https://soraventiq.com` on
    **worker**. Every day at 14:00 UTC the worker asks the web app to send each annual subscriber
    one email about 45 days before the renewal: the renewal date, the price with its tax wording,
    that it renews automatically unless cancelled, and how to cancel (Account → Manage billing).

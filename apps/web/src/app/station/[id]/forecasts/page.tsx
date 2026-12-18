@@ -5,6 +5,7 @@ import { Skeleton, UpstreamDown } from "@/components/states";
 import { ForecastSections } from "@/components/station/ForecastSections";
 import { ModelGuidance } from "@/components/station/ModelGuidance";
 import { getModels, getStation } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import { tzAbbrev } from "@/lib/time";
 
 import { TabMain, tabMetadata } from "../tab";
@@ -28,7 +29,7 @@ export default async function ForecastsPage({ params }: PageProps<"/station/[id]
 async function Forecasts({ sid }: { sid: string }) {
   const st = await getStation(sid);
   if (!st.ok && st.notFound) notFound();
-  if (!st.ok) return <UpstreamDown what="The EdgeFront API" />;
+  if (!st.ok) return <UpstreamDown what={`The ${BRAND_NAME} API`} />;
   const s = st.data.station;
   const models = await getModels(sid);
   return (

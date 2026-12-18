@@ -22,7 +22,7 @@ class SourceRef(BaseModel):
     source: str = Field(description="Upstream endpoint the data came from")
     producer: str
     last_success_at: datetime | None = Field(
-        None, description="Last successful EdgeFront fetch from this source"
+        None, description="Last successful Soraventiq fetch from this source"
     )
 
 
@@ -293,7 +293,7 @@ class HfLatencyOut(BaseModel):
     )
     received: HfStageOut = Field(description="Observation -> MADIS received")
     file_modified: HfStageOut = Field(description="Observation -> LDM file written")
-    fetched: HfStageOut = Field(description="Observation -> EdgeFront download")
+    fetched: HfStageOut = Field(description="Observation -> Soraventiq download")
     ingested: HfStageOut = Field(description="Observation -> stored")
     per_station: dict[str, dict[str, HfStageOut]]
 
@@ -550,7 +550,7 @@ class HfStationCoverageOut(BaseModel):
     readings: int
     coverage_pct: float
     gaps: list[HfGapOut] = Field(description="Gaps longer than gap_minutes")
-    delay_p50_s: float | None = Field(description="Observation -> stored in EdgeFront")
+    delay_p50_s: float | None = Field(description="Observation -> stored in Soraventiq")
     delay_p95_s: float | None
 
 
@@ -721,7 +721,7 @@ class ModelPoint(BaseModel):
 class ModelRunOut(BaseModel):
     cycle_time: datetime
     issuer: str | None = Field(None, description="NWS office for PFM")
-    available_at: datetime = Field(description="When EdgeFront first received the run")
+    available_at: datetime = Field(description="When Soraventiq first received the run")
     fetched_at: datetime | None
     status: Literal["partial", "complete", "failed"]
     steps_expected: int | None

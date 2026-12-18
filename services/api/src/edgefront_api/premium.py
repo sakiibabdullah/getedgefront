@@ -32,6 +32,7 @@ from edgefront_api import (
     watchlist_api,
 )
 from edgefront_api import schemas as s
+from edgefront_core.brand import BRAND_NAME
 from edgefront_core.climate import climate_date, climate_day_bounds, effective_reports
 from edgefront_core.hf_store import SOURCE as HF_SOURCE
 from edgefront_core.hf_store import (
@@ -450,7 +451,7 @@ def _history_day(st: Station, now: datetime, d: str) -> date:
     if day > history_api.today_of(st, now):
         raise HTTPException(422, "date is in the future")
     if day < HISTORY_EARLIEST:
-        raise HTTPException(422, "date is before EdgeFront started collecting")
+        raise HTTPException(422, f"date is before {BRAND_NAME} started collecting")
     return day
 
 

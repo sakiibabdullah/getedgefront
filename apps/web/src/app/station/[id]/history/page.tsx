@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Skeleton, UpstreamDown } from "@/components/states";
 import { HistoryDay, HistoryFree } from "@/components/station/History";
 import { getStation } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 
 import { TabMain, tabMetadata } from "../tab";
 
@@ -25,7 +26,7 @@ export default async function HistoryPage({ params }: PageProps<"/station/[id]/h
 async function Loader({ sid, free = false }: { sid: string; free?: boolean }) {
   const st = await getStation(sid);
   if (!st.ok && st.notFound) notFound();
-  if (!st.ok) return <UpstreamDown what="The EdgeFront API" />;
+  if (!st.ok) return <UpstreamDown what={`The ${BRAND_NAME} API`} />;
   const s = st.data.station;
   const props = { stationId: sid, tz: s.tz, stdOffsetMin: s.std_utc_offset_minutes };
   return free ? <HistoryFree {...props} /> : <HistoryDay {...props} />;
